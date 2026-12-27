@@ -108,7 +108,9 @@ class IdentityIsolationTest {
             .andExpect(status().isOk());
         mvc.perform(withSession(one, get("/api/catalog/questions?company=amazon")))
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("COMPLETED"));
-        mvc.perform(withSession(two, get("/api/catalog/questions?company=amazon")))
+        mvc.perform(withSession(one, get("/api/catalog/questions?company=amazon&status=NOT_STARTED")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(withSession(two, get("/api/catalog/questions?company=amazon&status=NOT_STARTED")))
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("NOT_STARTED"));
     }
 

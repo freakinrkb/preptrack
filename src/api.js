@@ -6,8 +6,8 @@ async function csrf() {
   return response.json();
 }
 
-export async function request(path, { method = 'GET', body, headers = {} } = {}) {
-  const options = { method, credentials: 'include', headers: { ...headers } };
+export async function request(path, { method = 'GET', body, signal, headers = {} } = {}) {
+  const options = { method, signal, credentials: 'include', headers: { ...headers } };
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) {
     const token = await csrf();
     options.headers[token.headerName] = token.token;

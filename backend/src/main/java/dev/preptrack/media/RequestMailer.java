@@ -53,7 +53,7 @@ public class RequestMailer {
     protected void send(String id, String email) throws java.io.IOException, InterruptedException {
         String text="A learner requested the entire PrepTrack lecture library.\n\n"+
             "Self-reported email (unverified): "+email+"\nAccount ID: "+id+
-            "\n\nConfirm their identity before approving. Sign in as admin over Tailscale to review:\n"+reviewUrl+
+            "\n\nConfirm their identity before approving. Open this private link with Tailscale connected. Sign in with your administrator account, then choose LLD video library > Lecture requests:\n"+java.net.URI.create(reviewUrl).resolve("/?review=lectures")+
             "\nOpening this link does not grant access.";
         var payload=Map.of("from","PrepTrack <onboarding@resend.dev>","to",List.of(inbox),
             "subject","PrepTrack lecture access request","text",text);

@@ -32,6 +32,7 @@ import java.util.Base64;
 public class IdentityController {
     private final JdbcTemplate jdbc;
     private final QuestionPages pages;
+    private final SignupCodes codes;
     private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(IdentityController.class);
     private final PasswordEncoder passwords;
     private final AuthenticationManager authenticationManager;
@@ -39,7 +40,8 @@ public class IdentityController {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public IdentityController(JdbcTemplate jdbc, PasswordEncoder passwords, AuthenticationManager authenticationManager,
-                              AuthAttemptRateLimiter rateLimiter, QuestionPages pages) {
+                              AuthAttemptRateLimiter rateLimiter, QuestionPages pages, SignupCodes codes) {
+        this.codes=codes;
         this.pages=pages;
         this.jdbc = jdbc;
         this.passwords = passwords;
@@ -51,7 +53,7 @@ public class IdentityController {
     @GetMapping("/session")
     ResponseEntity<?> session(Authentication auth, HttpServletRequest request) {
         var result = new java.util.HashMap<String,Object>();
-        result.put("signupEnabled", signupEnabled);
+        result.put("signupEnabled", acceptingRegistrations());
         if (auth == null || !auth.isAuthenticated() ||
                 auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) {
             result.put("csrf", csrf(request));
@@ -91,21 +93,41 @@ public class IdentityController {
     private boolean signupEnabled;
 
     @GetMapping("/signup")
-    Map<String,Boolean> signupMode() { return Map.of("enabled", signupEnabled); }
+    Map<String,Boolean> signupMode() {
+        // The Windows deployment health check uses enabled to check the configured feature flag.
+        return Map.of("enabled",signupEnabled,"acceptingRegistrations",acceptingRegistrations(),"otpRequired",true);
+    }
+
+    private boolean acceptingRegistrations(){
+        return signupEnabled && !codes.sender().isBlank() && Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM user_account WHERE role='ADMIN' AND status='ACTIVE')",Boolean.class));
+    }
+
+    @PostMapping("/signup/code")
+    ResponseEntity<?> sendCode(@Valid @RequestBody CreateInviteRequest body){
+        if(!acceptingRegistrations())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        String email=normalize(body.email());
+        requireAttempt("code:"+email,3);
+        requireAttempt("code-total",50);
+        codes.issue(codes.sender(),email);
+        return ResponseEntity.noContent().build();
+    }
 
     @PostMapping("/signup")
     @org.springframework.transaction.annotation.Transactional
-    public ResponseEntity<?> signup(@Valid @RequestBody BootstrapRequest body, HttpServletRequest request) {
-        if (!signupEnabled || !Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM user_account WHERE role='ADMIN' AND status='ACTIVE')",Boolean.class)))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    public ResponseEntity<?> signup(@Valid @RequestBody SignupRequest body, HttpServletRequest request) {
+        if(!acceptingRegistrations())throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        String name=body.displayName().strip();
+        if(name.length()<2 || name.chars().anyMatch(Character::isISOControl))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         String email=normalize(body.email());
         requireAttempt("signup:"+email,5);
         requireAttempt("signup-total",60);
+        if(!codes.consume(email,body.code()))throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY);
         var ids=jdbc.queryForList("""
-            INSERT INTO user_account(email,password_hash,role) VALUES (?,?,'USER')
+            INSERT INTO user_account(email,password_hash,role,display_name,email_verified_at) VALUES (?,?,'USER',?,now())
             ON CONFLICT DO NOTHING RETURNING id
-            """,UUID.class,email,passwords.encode(body.password()));
+            """,UUID.class,email,passwords.encode(body.password()),name);
         if (ids.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT);
         jdbc.update("INSERT INTO user_preference(user_id) VALUES (?)",ids.getFirst());
         jdbc.update("INSERT INTO audit_event(actor_user_id,event_type) VALUES (?, 'SIGNUP')",ids.getFirst());
@@ -186,7 +208,7 @@ public class IdentityController {
     }
 
     private Map<String, Object> profile(String email) {
-        return jdbc.queryForMap("SELECT u.id, u.email, u.role, p.show_difficulty AS \"showDifficulty\", p.timezone, p.theme " +
+        return jdbc.queryForMap("SELECT u.id, u.email, u.role, u.display_name AS \"displayName\", (u.email_verified_at IS NOT NULL) AS \"emailVerified\", p.show_difficulty AS \"showDifficulty\", p.timezone, p.theme " +
             "FROM user_account u JOIN user_preference p ON p.user_id=u.id WHERE u.email=? AND u.status='ACTIVE'", email);
     }
 
@@ -202,6 +224,10 @@ public class IdentityController {
 
     private static String newToken() { byte[] bytes = new byte[32]; RANDOM.nextBytes(bytes); return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); }
 
+    record SignupRequest(@Email @NotBlank @Size(max=254) String email,
+                         @NotBlank @Size(min=12,max=128) String password,
+                         @NotBlank @Size(min=2,max=80) String displayName,
+                         @NotBlank @jakarta.validation.constraints.Pattern(regexp="[0-9]{6}") String code) {}
     record BootstrapRequest(@Email @NotBlank @Size(max=254) String email, @NotBlank @Size(min=12, max=128) String password) {}
     record LoginRequest(@Email @NotBlank @Size(max=254) String email, @NotBlank @Size(max=128) String password) {}
     record PreferencesRequest(boolean showDifficulty, @NotBlank @Size(max=64) String timezone,

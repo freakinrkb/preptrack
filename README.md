@@ -1,8 +1,10 @@
 # PrepTrack
 
-[Explore PrepTrack](https://preptrack-self.vercel.app/) · [Create your PrepTrack account](https://desktop-otbm7k5.taile19751.ts.net:8443/signup) · [Sign in](https://desktop-otbm7k5.taile19751.ts.net:8443/)
+[Explore PrepTrack](https://preptrack-self.vercel.app/) · [Registration status](https://desktop-otbm7k5.taile19751.ts.net:8443/signup) · [Sign in](https://desktop-otbm7k5.taile19751.ts.net:8443/)
 
 Practice DSA, system design and low-level design. Track attempts, bookmarks and reviews in your own account. No Tailscale installation or GitHub login is required for the public site. It runs on the owner’s laptop and may be offline.
+
+New registrations are paused until a verified sender is configured. Existing accounts can sign in.
 
 ## Find your next session
 
@@ -10,7 +12,7 @@ Use **Ctrl+K** or **⌘K** to find a question, design case or workspace page. Th
 
 ## Lectures
 
-Choose **LLD video library → Request access** after signing in. The owner receives your account email and ID through Resend and reviews the request. Check the library for your decision. Your email is self-reported. Use a unique password. Your progress and account data are stored on the owner’s laptop.
+Choose **LLD video library → Request access** after signing in. The owner receives your account email and ID through Resend and reviews the request. Check the library for your decision. Legacy accounts may have unverified addresses. Use a unique password. Your progress and account data are stored on the owner’s laptop.
 
 ## Hosting
 

@@ -42,7 +42,7 @@ public class LectureAccess {
     @GetMapping("/api/admin/lectures")
     List<Map<String,Object>> requests() {
         return db.queryForList("""
-            SELECT a.user_id AS id,u.email,a.status,a.requested_at AS "requestedAt",
+            SELECT a.user_id AS id,u.email,(u.email_verified_at IS NOT NULL) AS "emailVerified",a.status,a.requested_at AS "requestedAt",
                    a.notified_at IS NOT NULL AS notified
             FROM lecture_access a JOIN user_account u ON a.user_id=u.id
             ORDER BY (a.status='PENDING') DESC,a.requested_at DESC

@@ -82,12 +82,12 @@ function ReviewRequests(){
   return <section className="lecture-access">
     <small>ADMIN · {rows.filter(r=>r.status==='PENDING').length} PENDING</small>
     <h2>Lecture requests</h2>
-    <p>Emails are self-reported. Confirm the learner’s identity before granting access to all published lectures.</p>
+    <p>Check the learner’s identity before granting access to all published lectures.</p>
     <button disabled={busy} onClick={()=>refresh()}>Refresh</button>
     <p role="status">{notice}</p>
     {error&&<p role="alert">{error}</p>}
     {rows.map(row=><div className="lecture-row" key={row.id}>
-      <div><strong>{row.email}</strong><p>Unverified · {row.status} · {new Date(row.requestedAt).toLocaleDateString()}
+      <div><strong>{row.email}</strong><p>{row.emailVerified?'Email verified':'Unverified'} · {row.status} · {new Date(row.requestedAt).toLocaleDateString()}
       {row.status==='PENDING'&&(row.notified?' · Email accepted by Resend':' · Notification queued')}</p><small>{row.id}</small></div>
       {row.status==='PENDING'&&<><button disabled={busy} onClick={()=>decide(row,'APPROVED')}>Approve</button>
       <button disabled={busy} onClick={()=>decide(row,'DENIED')}>Decline</button></>}

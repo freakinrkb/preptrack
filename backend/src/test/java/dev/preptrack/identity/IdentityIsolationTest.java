@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties={"PREPTRACK_SIGNUP=true","RESEND_API_KEY="})
+@SpringBootTest(properties={"PREPTRACK_SIGNUP=true","RESEND_API_KEY=test-key"})
 @AutoConfigureMockMvc
 class IdentityIsolationTest {
     @DynamicPropertySource
@@ -31,6 +31,7 @@ class IdentityIsolationTest {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired SignupCodes codes;
     @Autowired PasswordEncoder encoder;
 
     @BeforeEach
@@ -46,6 +47,7 @@ class IdentityIsolationTest {
         jdbc.update("DELETE FROM company");
         jdbc.update("DELETE FROM lecture_access");
         jdbc.update("DELETE FROM audit_event");
+        jdbc.update("DELETE FROM signup_sender");
         jdbc.update("DELETE FROM invite");
         jdbc.update("DELETE FROM user_preference");
         jdbc.update("DELETE FROM user_account");
@@ -95,7 +97,7 @@ class IdentityIsolationTest {
         mvc.perform(get("/api/auth/session")).andExpect(status().isOk())
             .andExpect(jsonPath("$.csrf.token").isNotEmpty())
             .andExpect(jsonPath("$.user").doesNotExist())
-            .andExpect(jsonPath("$.signupEnabled").value(true));
+            .andExpect(jsonPath("$.signupEnabled").value(false));
         mvc.perform(get("/api/learning/overview")).andExpect(status().isUnauthorized());
         var result=mvc.perform(post("/api/auth/login?start=true").with(csrf()).contentType("application/json")
             .content("""
@@ -145,16 +147,22 @@ class IdentityIsolationTest {
 
     @Test
     void publicSignupRequiresOwnerAndCannotSelfApprove() throws Exception {
-        String signup = "{\"email\":\"New@example.test\",\"password\":\"example-password-123\",\"role\":\"ADMIN\"}";
+        String signup = "{\"displayName\":\"New Learner\",\"code\":\"125867\",\"email\":\"New@example.test\",\"password\":\"example-password-123\",\"role\":\"ADMIN\"}";
         mvc.perform(post("/api/auth/signup").with(csrf()).contentType("application/json").content(signup))
             .andExpect(status().isForbidden());
         createAccount("owner@example.test","owner-password-789","ADMIN");
         mvc.perform(post("/api/auth/signup").contentType("application/json").content(signup))
             .andExpect(status().isForbidden());
+        mvc.perform(post("/api/auth/signup").with(csrf()).contentType("application/json").content(signup))
+            .andExpect(status().isForbidden());
+        jdbc.update("INSERT INTO signup_sender(sender_email) VALUES ('learn@example.test')");
+        codes.remember("new@example.test","125867");
+        mvc.perform(post("/api/auth/signup").with(csrf()).contentType("application/json").content(signup.replace("125867","111111")))
+            .andExpect(status().isUnprocessableEntity());
         var learner=mvc.perform(post("/api/auth/signup").with(csrf()).contentType("application/json").content(signup))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("USER")).andReturn();
         mvc.perform(post("/api/auth/signup").with(csrf()).contentType("application/json").content(signup))
-            .andExpect(status().isConflict());
+            .andExpect(status().isUnprocessableEntity());
         var id=jdbc.queryForObject("SELECT id FROM user_account WHERE email='new@example.test'",java.util.UUID.class);
         String admin="/api/admin/lectures/"+id;
         String stream="/api/media/videos/"+id+"/stream";

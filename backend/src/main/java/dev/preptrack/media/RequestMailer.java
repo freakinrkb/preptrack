@@ -51,8 +51,9 @@ public class RequestMailer {
     }
 
     protected void send(String id, String email) throws java.io.IOException, InterruptedException {
+        boolean verified=Boolean.TRUE.equals(db.queryForObject("SELECT email_verified_at IS NOT NULL FROM user_account WHERE id=?::uuid",Boolean.class,id));
         String text="A learner requested the entire PrepTrack lecture library.\n\n"+
-            "Self-reported email (unverified): "+email+"\nAccount ID: "+id+
+            (verified?"Verified email: ":"Self-reported email (unverified): ")+email+"\nAccount ID: "+id+
             "\n\nConfirm their identity before approving. Open this private link with Tailscale connected. Sign in with your administrator account, then choose LLD video library > Lecture requests:\n"+java.net.URI.create(reviewUrl).resolve("/?review=lectures")+
             "\nOpening this link does not grant access.";
         var payload=Map.of("from","PrepTrack <onboarding@resend.dev>","to",List.of(inbox),

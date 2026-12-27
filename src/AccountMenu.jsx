@@ -2,8 +2,11 @@ import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Bookmark,ChevronDown,LogOut,ShieldCheck,UserRound,ChartColumn,Film,X} from 'lucide-react';
 import './account.css';
+import SignupMail from './SignupMail.jsx';
 
+const openMailSettings=new URLSearchParams(location.search).get('setup')==='signup-email';
 export default function AccountMenu({user,onSignOut,anchor,clearAnchor,navigate}){
+ const [mail,setMail]=useState(openMailSettings&&user.role==='ADMIN'&&location.port!=='8443');
  const [top,setTop]=useState(false);
  const [profile,setProfile]=useState(false);
  const trigger=useRef(null),menu=useRef(null),details=useRef(null);
@@ -35,9 +38,11 @@ export default function AccountMenu({user,onSignOut,anchor,clearAnchor,navigate}
     <button className="account-action" onClick={()=>go('Bookmarks')}><Bookmark size={16}/>Bookmarks</button>
     <button className="account-action" onClick={()=>go('Insights')}><ChartColumn size={16}/>Learning insights</button>
     <button className="account-action" onClick={()=>go('LLD video library')}><Film size={16}/>{user.role==='ADMIN'?'Lecture requests':'Lecture access'}</button>
+    {user.role==='ADMIN'&&location.port!=='8443'&&<button className="account-action" onClick={()=>{dismiss();setMail(true)}}><ShieldCheck size={16}/>Signup email</button>}
     <button className="account-signout" onClick={onSignOut}><LogOut size={16}/>Sign out</button>
    </section>,document.body)}
   </div>
+  {mail&&<SignupMail close={()=>{setMail(false);trigger.current?.focus()}}/>}
   {profile&&createPortal(<dialog ref={details} className="practice-options" aria-label="Profile details" onClose={()=>{setProfile(false);trigger.current?.focus()}}>
    <section><header>YOUR ACCOUNT<button onClick={()=>details.current.close()} aria-label="Close profile"><X size={18}/></button></header>
    <h2>{name}</h2><p>{user.email}</p><p><ShieldCheck size={15}/> {role} · {user.emailVerified?'Verified email':'Email unverified'}</p>

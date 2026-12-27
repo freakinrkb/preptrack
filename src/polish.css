@@ -58,3 +58,8 @@ body .floating-account{position:fixed;inset:auto;z-index:90;max-height:65dvh;ove
 .access-panel .registration-note{font-size:13px;line-height:1.55;background:#212d26;border:1px solid #385243;border-radius:10px;padding:12px;color:#c3dacd;margin:16px 0}
 .access-panel .change-email{border:0;background:none;color:#adeac6;text-decoration:underline}
 .access-panel .code-field{letter-spacing:.5em;font-size:20px;text-align:center}
+.signup-mail label,.signup-mail [role=status]{display:block;font-size:14px;line-height:1.55;color:#d4e8df}
+.signup-mail input{display:block;box-sizing:border-box;width:100%;padding:12px;margin:5px 0 14px;color:#f2fff9;background:#101714;border:1px solid #506258;border-radius:9px;font-size:16px}
+.signup-mail .timed-choice{background:#a3e5c2;justify-content:center;color:#112219}
+.signup-mail .timed-choice:hover{background:#c0f4d9;color:#112219}
+.signup-mail small{line-height:1.55}

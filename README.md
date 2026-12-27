@@ -1,10 +1,10 @@
 # PrepTrack
 
-[Explore PrepTrack](https://preptrack-self.vercel.app/) · [Registration status](https://desktop-otbm7k5.taile19751.ts.net:8443/signup) · [Sign in](https://desktop-otbm7k5.taile19751.ts.net:8443/)
+[Explore PrepTrack](https://preptrack-self.vercel.app/) · [Sign up](https://desktop-otbm7k5.taile19751.ts.net:8443/signup) · [Sign in](https://desktop-otbm7k5.taile19751.ts.net:8443/)
 
 Practice DSA, system design and low-level design. Track attempts, bookmarks and reviews in your own account. No Tailscale installation or GitHub login is required for the public site. It runs on the owner’s laptop and may be offline.
 
-New registrations are paused until a verified sender is configured. Existing accounts can sign in.
+Create a learner account with your name, email and password. Enter the six-digit code from your inbox within 10 minutes. If registration is paused, existing accounts can still sign in.
 
 ## Find your next session
 

@@ -21,6 +21,7 @@ public class SecurityConfiguration {
         return http
             .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
             .authorizeHttpRequests(auth -> auth
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/auth/session", "/api/auth/signup", "/api/auth/signup/code", "/api/auth/csrf", "/api/auth/bootstrap", "/api/auth/login", "/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/auth/invites/accept", "/api/auth/admin/invites", "/api/public/videos", "/api/public/videos/**").denyAll()
                 .requestMatchers("/api/auth/admin/**", "/api/admin/**").hasRole("ADMIN")

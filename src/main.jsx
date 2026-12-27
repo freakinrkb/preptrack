@@ -485,7 +485,7 @@ function AuthScreen({preview,onSignedIn,openSignup,takeToken}) {
    history.replaceState({},'',reviewingLectures?'/?review=lectures':location.pathname==='/signup'?'/':location.pathname);
    window.scrollTo(0,0);onSignedIn(user);
   }catch(err){
-   setError(({400:'Check the form fields and try again.',401:'Check your email and password.',403:'Registration or session unavailable. Refresh the page.',409:'That email is already registered. Sign in instead.',422:'Invalid or expired code. Try again or request a new one.',429:'Too many attempts. Try again in 15 minutes.',503:'Email verification is unavailable. Please try later.'})[err.status]||'Could not complete your request. Please try again.');
+   setError(({400:'Check the form fields and try again.',401:'Check your email and password.',403:'Registration or session unavailable. Refresh the page.',409:'That email is already registered. Sign in instead.',422:'Invalid or expired code. Try again or request a new one.',429:mode==='signup'?'Too many requests or daily email limit reached. Try again later.':'Too many attempts. Try again in 15 minutes.',503:'Email verification is unavailable. Please try later.'})[err.status]||'Could not complete your request. Please try again.');
   }finally{setBusy(false)}
  }
  function change(target){

@@ -21,7 +21,7 @@ export function Welcome({children}){
     <div className="welcome-label"><span/>Interview preparation</div>
     <h1>Know what to<br/>practice <em>next.</em></h1>
     <p>Time your coding sessions, work through design problems and see what’s due for review.</p>
-    {entry?<><div className="welcome-links"><a href={host+'/?ui=practice3'}>Sign in <ArrowRight size={18}/></a><a href={host+'/signup?ui=practice3'}>Registration status</a></div>
+    {entry?<><div className="welcome-links"><a href={host+'/?ui=mail1'}>Sign in <ArrowRight size={18}/></a><a href={host+'/signup?ui=mail1'}>Sign up</a></div>
       <small>New accounts require email verification. Lecture access is separate.</small></>:
      <div className="pitch-topics">{topics.map(({icon:I,name,color})=><span key={name}><I color={color} size={17}/>{name}</span>)}</div>}
    </section>

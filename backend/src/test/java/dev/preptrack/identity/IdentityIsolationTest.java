@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties={"PREPTRACK_SIGNUP=true","RESEND_API_KEY=test-key"})
+@SpringBootTest(properties={"PREPTRACK_SIGNUP=true","RESEND_API_KEY=test-key","LECTURE_INBOX=owner@example.test","SPRING_DATASOURCE_PASSWORD=test-only-root-secret"})
 @AutoConfigureMockMvc
 class IdentityIsolationTest {
     @DynamicPropertySource
@@ -212,4 +212,47 @@ class IdentityIsolationTest {
     }
 
     private record UUIDs(java.util.UUID contentId){}
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean SignupMail signupMail;
+
+    @Test
+    void privateMailTestGatesRegistrationAndDoesNotExposeCredential() throws Exception {
+        var api="/api/admin/signup-mail";
+        var key="test-credential-never-delivered";
+        var setup="{\"sender\":\"sender@example.test\",\"key\":\""+key+"\"}";
+        var learner=login("one@example.test","first-password-123");
+        mvc.perform(withSession(learner,get(api))).andExpect(status().isForbidden());
+        mvc.perform(withSession(learner,post(api+"/test")).with(csrf()).contentType("application/json").content(setup))
+            .andExpect(status().isForbidden());
+        createAccount("admin@example.test","admin-password-123","ADMIN");
+        var admin=login("admin@example.test","admin-password-123");
+        var otp=new java.util.concurrent.atomic.AtomicReference<String>();
+        org.mockito.Mockito.doAnswer(invocation->{
+            java.util.Map<?,?> body=invocation.getArgument(3);
+            org.junit.jupiter.api.Assertions.assertEquals("https://api.brevo.com/v3/smtp/email",invocation.getArgument(0,String.class));
+            org.junit.jupiter.api.Assertions.assertEquals(key,invocation.getArgument(2,String.class));
+            var matcher=java.util.regex.Pattern.compile("[0-9]{6}").matcher(body.get("textContent").toString());
+            org.junit.jupiter.api.Assertions.assertTrue(matcher.find());
+            otp.set(matcher.group());
+            return null;
+        }).when(signupMail).send(org.mockito.Mockito.anyString(),org.mockito.Mockito.anyString(),org.mockito.Mockito.anyString(),org.mockito.Mockito.anyMap());
+        mvc.perform(withSession(admin,post(api+"/test")).with(csrf()).contentType("application/json").content(setup))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/signup")).andExpect(jsonPath("$.acceptingRegistrations").value(false));
+        mvc.perform(withSession(admin,post(api+"/confirm")).with(csrf()).contentType("application/json").content("{\"code\":\"bad\"}"))
+            .andExpect(status().isUnprocessableEntity());
+        var confirmation="{\"code\":\""+otp.get()+"\"}";
+        mvc.perform(withSession(admin,post(api+"/confirm")).with(csrf()).contentType("application/json").content(confirmation))
+            .andExpect(status().isNoContent());
+        mvc.perform(withSession(admin,post(api+"/confirm")).with(csrf()).contentType("application/json").content(confirmation))
+            .andExpect(status().isUnprocessableEntity());
+        org.junit.jupiter.api.Assertions.assertNotEquals(key,jdbc.queryForObject("SELECT brevo_credential FROM signup_sender",String.class));
+        mvc.perform(get("/api/auth/signup")).andExpect(jsonPath("$.acceptingRegistrations").value(true));
+        mvc.perform(post("/api/auth/signup/code").with(csrf()).contentType("application/json").content("{\"email\":\"test-learner@example.test\"}"))
+            .andExpect(status().isNoContent());
+        mvc.perform(post("/api/auth/signup").with(csrf()).contentType("application/json")
+            .content("{\"email\":\"test-learner@example.test\",\"password\":\"test-strong-pass\",\"displayName\":\"Test\",\"code\":\""+otp.get()+"\"}"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("USER"));
+        mvc.perform(withSession(admin,post(api+"/pause")).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/signup")).andExpect(jsonPath("$.acceptingRegistrations").value(false));
+    }
 }

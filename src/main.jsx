@@ -11,6 +11,7 @@ import './progress.css';
 import './interaction.css';
 import './videos.css';
 import './style.css';
+import './learner.css';
 import {Welcome, LoginPanel} from './Welcome';
 import {WorkspaceSearch} from './WorkspaceSearch';
 
@@ -27,19 +28,26 @@ const designSourceNames = {
 };
 
 const reviewingLectures = new URLSearchParams(location.search).get('review')==='lectures';
-const firstQuestions='/api/catalog/questions?page=0&size=50';
+const firstQuestions='/api/catalog/questions?page=0&size=50&includeDifficulty=true';
+
+// Only the current dashboard owns this cache. Signing out discards it.
+function loadPage(cache,path){
+ const hit=cache.get(path);
+ if(hit?.expires>Date.now())return hit.pending;
+ const pending=request(path);
+ cache.set(path,{pending,expires:Date.now()+90000});
+ if(cache.size>8)cache.delete(cache.keys().next().value);
+ pending.catch(()=>{if(cache.get(path)?.pending===pending)cache.delete(path)});
+ return pending;
+}
 
 function Dashboard({ user, savingDifficulty, preview, difficulty, onDifficulty, onSignOut }) {
   const [active, setActive] = useState(location.pathname==='/videos'||reviewingLectures?'LLD video library':'Overview');
   const [notice, setNotice] = useState('');
-  const preload=React.useRef(null);
+  const preload=React.useRef(new Map());
   useEffect(()=>{
-    if(active==='Overview'){
-      const pending=request(firstQuestions);
-      preload.current={pending,difficulty,expires:Date.now()+30000};
-      pending.catch(()=>{if(preload.current?.pending===pending)preload.current=null});
-    }
-  },[active==='Overview',difficulty,user.id]);
+    if(active==='Overview')loadPage(preload.current,firstQuestions);
+  },[active]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [reviewTarget,setReviewTarget]=useState(null);
   const [weekActivity,setWeekActivity]=useState({days:[],activeDays:0,totalAttempts:0,today: new Date().toISOString().slice(0,10)});
@@ -73,12 +81,13 @@ function Dashboard({ user, savingDifficulty, preview, difficulty, onDifficulty, 
   return <div className="app-shell">
     <aside className="sidebar">
       <a className="brand" href="#home" onClick={() => setActive('Overview')}><span className="brand-mark"><span/><span/><span/><span/></span><span>prep<span className="brand-light">track</span><i>.</i></span></a>
+      <div className="sidebar-scroll">
       <div className="workspace"><span className="workspace-avatar">{user.email[0].toUpperCase()}</span><span className="workspace-copy"><b>My workspace</b><small>{user.role==='ADMIN'?'Administrator':'Learner'}</small></span></div>
       <div className="side-label">WORKSPACE</div>
       <nav>{nav.map(({label,icon:Icon,badge})=><button key={label} aria-label={label} title={label} aria-current={active===label?"page":undefined} onClick={()=>setActive(label)} className={`nav-item ${active===label?'selected':''}`}><Icon size={17}/><span>{label}</span>{badge&&<em>{badge}</em>}</button>)}</nav>
       <div className="side-label tracks-label">YOUR TRACKS</div>
       <nav className="track-nav">{liveTracks.map(t=>{const label=t.id==='dsa'?'DSA library':t.id==='system'?'System design':'LLD case studies';const pct=t.total?Math.round(t.done/t.total*100):0;return <button key={t.id} className={`nav-item ${active===label?'selected':''}`} onClick={()=>setActive(label)}><span className={`track-dot ${t.color}`}/><span>{t.name}</span><small>{pct}%</small></button>})}</nav>
-      <div className="sidebar-bottom"><div className="streak-card"><span className="streak-icon"><Flame size={17}/></span><div><b>{catalogStats.streak} day streak</b><small>Based on your recent learning</small></div><ArrowUpRight size={15}/><div className="streak-dots">{[0,1,2,3,4,5,6].map(i=><i key={i} className={i<Math.min(catalogStats.streak,7)?'lit':''}/>)}</div></div><div className="profile"><div className="profile-avatar">{user?.email?.slice(0,1)?.toUpperCase()||'R'}</div><div className="profile-copy"><b>{user?.email||'Preview account'}</b><small>{user?.role==='ADMIN'?'Workspace owner':'Private account'}</small></div></div></div>
+      <div className="streak-card"><span className="streak-icon"><Flame size={17}/></span><div><b>{catalogStats.streak} day streak</b><small>Based on your recent learning</small></div><ArrowUpRight size={15}/><div className="streak-dots">{[0,1,2,3,4,5,6].map(i=><i key={i} className={i<Math.min(catalogStats.streak,7)?'lit':''}/>)}</div></div></div><div className="sidebar-bottom"><div className="profile"><div className="profile-avatar">{user?.email?.slice(0,1)?.toUpperCase()||'R'}</div><div className="profile-copy"><b title={user.email}>{user?.email||'Preview account'}</b><small>{user?.role==='ADMIN'?'Workspace owner':'Private account'}</small></div></div></div>
     </aside>
     <main className="main-area">
       <header className="topbar"><div className="crumb"><span>Workspace</span><span className="slash">/</span><b>{active}</b></div><div className="top-actions"><span className="date-label">{todayLabel}</span><button className="icon-button search-trigger" onClick={()=>setSearchOpen(!searchOpen)} aria-label="Search" title="Search (Ctrl or ⌘ K)"><Search size={17}/></button><AccountMenu user={user} onSignOut={onSignOut}/></div></header>
@@ -87,7 +96,7 @@ function Dashboard({ user, savingDifficulty, preview, difficulty, onDifficulty, 
       {active==='DSA library'?<DsaLibrary preload={preload} savingDifficulty={savingDifficulty} user={user} difficulty={difficulty} onDifficulty={onDifficulty} reviewTarget={reviewTarget} onReviewTargetConsumed={()=>setReviewTarget(null)}/>:active==='System design'?<DesignLibrary key="system" track="SYSTEM_DESIGN" reviewTarget={reviewTarget} onReviewTargetConsumed={()=>setReviewTarget(null)}/>:active==='LLD case studies'?<DesignLibrary key="lld" track="LLD" reviewTarget={reviewTarget} onReviewTargetConsumed={()=>setReviewTarget(null)}/>:active==='LLD video library'?<LectureGate user={user} onSignOut={onSignOut}><VideoLibrary user={user}/></LectureGate>:active==='Review queue'?<ReviewQueue onOpen={item=>{setReviewTarget(item);setActive(item.track==='DSA'?'DSA library':item.track==='LLD'?'LLD case studies':'System design')}}/>:active==='Bookmarks'?<BookmarksLibrary onOpen={item=>{setReviewTarget(item);setActive(item.track==='DSA'?'DSA library':item.track==='LLD'?'LLD case studies':'System design')}}/>:active==='Insights'?<Insights/>:active==='Catalog corrections'&&user.role==='ADMIN'?<CatalogCorrections/>:<>
         <section className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR DAILY CHECK-IN</div><h1>Your <span>practice</span> overview</h1><p className="welcome-copy">{todayAttempts?`You’ve logged ${todayAttempts} attempt${todayAttempts===1?'':'s'} today.`:'Choose a track to start your first session today.'}</p></div><div className="week-card"><div className="week-head"><span>ACTIVITY · LAST 7 DAYS</span><span>{weekActivity.totalAttempts??0} attempts</span></div><div className="week-number">{weekActivity.activeDays}<span> / 7 days active</span></div><div className="week-bars">{activityDays.map(day=>{const count=Number(day.attempts)||0;const height=count?Math.max(8,Math.round(count/activityMax*62)):3;const weekday=new Intl.DateTimeFormat(undefined,{weekday:'short'}).format(new Date(`${day.date}T12:00:00`));return <div className="bar-col" key={day.date} title={`${count} attempt${count===1?'':'s'} · ${day.date}`}><div className={`bar ${day.date===weekActivity.today?'today':''}`} style={{height:`${height}%`,'--h':`${height}%`}}/><small>{weekday}</small></div>})}</div></div></section>
         <section className="focus-banner"><div className="focus-glow"/><div className="focus-icon"><Sparkles size={19}/></div><div className="focus-copy"><div className="focus-label">{catalogStats.due?'READY FOR REVIEW':'NEXT SESSION'}</div><h2>{catalogStats.due?'Review your saved work':'Choose a question to practice'}</h2><p>{catalogStats.due?`${catalogStats.due} item${catalogStats.due===1?' is':'s are'} waiting in your review queue.`:'Start a timed attempt from the DSA library, or choose a design exercise.'}</p></div><div className="focus-meta"><span>{catalogStats.streak} day streak</span></div><button className="focus-button" onClick={()=>setActive(catalogStats.due?'Review queue':'DSA library')} aria-label={catalogStats.due?'Open review queue':'Open DSA library'}><span>{catalogStats.due?'Review now':'Start practice'}</span><ArrowRight size={19}/></button></section>
-      <section className="section-head"><div><div className="eyebrow muted">YOUR PREPARATION</div><h2>Study tracks</h2></div><div className="section-tools"><label className="difficulty"><span>Show difficulty</span><button className={`switch ${difficulty?'on':''}`} disabled={savingDifficulty} role="switch" aria-label="Show difficulty" aria-checked={difficulty} onClick={()=>onDifficulty(!difficulty)}><i/></button></label></div></section>
+      <section className="section-head"><div><div className="eyebrow muted">YOUR PREPARATION</div><h2>Study tracks</h2></div><div className="section-tools"><label className="difficulty"><span>Show difficulty</span><button className={`switch ${difficulty?'on':''}`} aria-busy={savingDifficulty} disabled={savingDifficulty} role="switch" aria-label="Show difficulty" aria-checked={difficulty} onClick={()=>onDifficulty(!difficulty)}><i/></button></label></div></section>
         <section className="track-grid">{liveTracks.map((track,idx)=>{const Icon=track.icon, pct=track.total?Math.round(track.done/track.total*100):0;const label=track.id==='dsa'?'DSA library':track.id==='system'?'System design':'LLD case studies';return <article className={`track-card ${track.color}`} key={track.id} style={{'--delay':`${idx*90}ms`}}><div className="card-top"><span className="card-icon"><Icon size={19}/></span><span className="card-tag">{track.tag}</span><button className="card-menu" onClick={()=>setActive(label)} aria-label={`Open ${track.name}`}><ArrowUpRight size={17}/></button></div><h3>{track.name}</h3><p className="track-sub">{track.sub}</p><div className="progress-line"><div className="progress-meta"><span>YOUR PROGRESS</span><b>{track.done}<i> / {track.total}</i></b></div><div className="progress-track"><span style={{width:`${pct}%`}}/></div><div className="progress-bottom"><span>{pct}% complete</span>{track.id==='dsa'&&difficulty&&<span className="difficulty-chips"><i>Easy</i><i>Med</i><i>Hard</i></span>}</div></div><div className="next-up"><span className="next-icon"><ArrowDownRight size={15}/></span><div><small>NEXT UP</small><b>{track.next}</b></div><span className="next-due">{track.due}</span></div><button className="card-link" onClick={()=>setActive(label)}>{track.id==='dsa'?'Browse questions':'Continue learning'} <ArrowRight size={15}/></button></article>})}</section>
         <section className="bottom-grid"><div className="recent-panel"><div className="panel-heading"><div><div className="eyebrow muted">KEEP THE MOMENTUM</div><h2>Recent activity</h2></div><button onClick={()=>setActive('Insights')}>Open insights <ArrowRight size={14}/></button></div><div className="activity-list">{catalogStats.activities.length?catalogStats.activities.map((a,i)=>{const rating=a.confidence||a.independenceRating;return <div className="activity-row" key={a.id+'-'+i}><span className="activity-symbol mint">{a.outcome==='COMPLETED'?<Check size={15}/>:<BookOpen size={15}/>}</span><div className="activity-title"><b>{a.title}</b><span>{a.track==='SYSTEM_DESIGN'?'System Design':a.track==='LLD'?'LLD':'DSA'} <i>·</i> {a.outcome==='COMPLETED'?'Attempt completed':'In progress'}</span></div>{rating&&<span className="activity-score">{rating}.0 <i>/ 5</i></span>}<small className="activity-time">{new Date(a.occurredAt).toLocaleDateString()}</small></div>}) :<div className="activity-empty">No attempts yet. Start a timed DSA session or save a design draft to begin building your history.</div>}</div></div><aside className="goal-card"><span className="goal-icon"><Target size={18}/></span><div className="eyebrow muted">TODAY'S ACTIVITY</div><h3>{todayAttempts}<br/><span>{todayAttempts===1?'attempt':'attempts'}</span></h3><p>{todayAttempts?'Your practice history is updated as each session is saved.':'Log a DSA attempt or save a design session to record your practice.'}</p><button className="today-insights" onClick={()=>setActive('Insights')}>View insights <ArrowRight size={14}/></button></aside></section>
         <footer className="footer"><span><ShieldCheck size={13}/> Your progress is private to you</span><button onClick={()=>setActive('Insights')}><TrendingUp size={13}/> Learning insights</button><span>PREPTRACK</span></footer>
@@ -96,6 +105,26 @@ function Dashboard({ user, savingDifficulty, preview, difficulty, onDifficulty, 
     </main>
     {notice&&<div className="toast"><span><Check size={15}/></span>{notice}</div>}
   </div>;
+}
+
+function Companies({names}){
+ const [expanded,setExpanded]=useState(false);
+ if(!names.length)return null;
+ return <span className="question-companies">{(expanded?names:names.slice(0,4)).join(' · ')}
+   {names.length>4&&<button aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?'Show less':'+'+(names.length-4)+' more'}</button>}
+ </span>
+}
+
+function QuestionActions({item,showDifficulty,start}){
+ const done=item.status==='COMPLETED';
+ const label=done?'Done':item.status==='IN_PROGRESS'?'In progress':'To do';
+ const level=item.difficulty?.trim()||'Unrated';
+ return <>
+   {showDifficulty&&<span className={'difficulty-pill '+level.toLowerCase()}>{level}</span>}
+   <button className="attempt-action" onClick={()=>start(item)} aria-label={label+' · '+(done?'Reattempt':'Start attempt')+' for '+item.title}>
+     <span>{label}</span><b><Play size={12}/>{done?'Reattempt':'Start'}</b>
+   </button>
+ </>;
 }
 
 function DsaLibrary({preload,savingDifficulty,user,difficulty,onDifficulty,reviewTarget,onReviewTargetConsumed}){
@@ -108,8 +137,8 @@ function DsaLibrary({preload,savingDifficulty,user,difficulty,onDifficulty,revie
  useEffect(()=>{if(reviewTarget?.track==='DSA'){setCompany('');setTopic('');setProgress('');setQuery(reviewTarget.title);setPage(0);onReviewTargetConsumed?.()}},[reviewTarget?.id]);
  useEffect(()=>{
    let current=true;
-   const controller=new AbortController();
-   const qs=new URLSearchParams({page:String(page),size:'50'});
+
+   const qs=new URLSearchParams({page:String(page),size:'50',includeDifficulty:'true'});
    if(company)qs.set('company',company);
    if(topic)qs.set('topic',topic);
    if(progress)qs.set('status',progress);
@@ -117,44 +146,41 @@ function DsaLibrary({preload,savingDifficulty,user,difficulty,onDifficulty,revie
    const path='/api/catalog/questions?'+qs;
    setBusy(true);
    const load=()=>{
-     const cached=preload.current;
-     preload.current=null;
-     const result=path===firstQuestions && cached?.expires>Date.now() && cached.difficulty===difficulty
-       ? cached.pending : request(path,{signal:controller.signal});
+     const result=loadPage(preload.current,path);
      result.then(items=>{if(current)setQuestions(items)})
        .catch(e=>{if(current){setQuestions([]);setError(e.message)}})
        .finally(()=>{if(current)setBusy(false)});
    };
    const timer=query.trim()?setTimeout(load,220):null;
    if(!timer)load();
-   return ()=>{current=false;clearTimeout(timer);controller.abort()};
- },[company,topic,query,page,difficulty,progress,catalogRevision]);
+   return ()=>{current=false;clearTimeout(timer)};
+ },[company,topic,query,page,progress,catalogRevision]);
  useEffect(()=>{try{if(activeAttempt)localStorage.setItem(attemptStorageKey,JSON.stringify(activeAttempt));else localStorage.removeItem(attemptStorageKey)}catch{}}
  ,[activeAttempt,attemptStorageKey]);
  useEffect(()=>{if(!activeAttempt)return;const previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=previousOverflow}},[activeAttempt!==null]);
  useEffect(()=>{if(!activeAttempt||activeAttempt.pausedAt)return;const timer=window.setInterval(()=>setTimerNow(Date.now()),250);return()=>window.clearInterval(timer)},[activeAttempt?.startedAt,activeAttempt?.pausedAt]);
- const toggleBookmark=async id=>{try{await request(`/api/learning/items/${id}/bookmark`,{method:'POST'});setQuestions(q=>q.map(x=>x.id===id?{...x,bookmarked:!x.bookmarked}:x))}catch(e){setError(e.message)}};
+ const toggleBookmark=async id=>{try{await request(`/api/learning/items/${id}/bookmark`,{method:'POST'});preload.current.clear();setQuestions(q=>q.map(x=>x.id===id?{...x,bookmarked:!x.bookmarked}:x))}catch(e){setError(e.message)}};
  const startAttempt=item=>{if(activeAttempt){setError('Finish or discard your active timed attempt before starting another.');return}setError('');setAttemptSolved(false);setAttemptRating('');setAttemptNote('');setTimerNow(Date.now());setActiveAttempt({id:item.id,title:item.title,url:item.url,startedAt:Date.now(),pausedAt:null,pausedSeconds:0})};
  const elapsedSeconds=(attempt,now=Date.now())=>Math.max(0,Math.floor(((attempt.pausedAt||now)-attempt.startedAt-attempt.pausedSeconds)/1000));
  const formatDuration=seconds=>{if(seconds==null)return '';const hours=Math.floor(seconds/3600),minutes=Math.floor((seconds%3600)/60),remainder=seconds%60;return [hours?`${hours}h`:null,minutes?`${minutes}m`:null,`${remainder}s`].filter(Boolean).join(' ')};
- const finishAttempt=async()=>{if(!activeAttempt)return;if(attemptSolved&&!attemptRating){setError('Choose an independence rating for a solved question.');return}setAttemptSaving(true);setError('');const durationSeconds=elapsedSeconds(activeAttempt);try{await request(`/api/learning/items/${activeAttempt.id}/attempts`,{method:'POST',body:{completed:attemptSolved,independenceRating:attemptSolved?Number(attemptRating):null,note:attemptNote.trim()||null,durationSeconds}});setQuestions(q=>q.map(x=>x.id===activeAttempt.id?{...x,status:attemptSolved?'COMPLETED':x.status==='COMPLETED'?'COMPLETED':'IN_PROGRESS'}:x));if(progress)setCatalogRevision(r=>r+1);setSummary(await request('/api/learning/summary'));setHistory(await request(`/api/learning/items/${activeAttempt.id}/attempts`));setHistoryId(activeAttempt.id);setActiveAttempt(null);setAttemptNote('')}catch(e){setError(e.message)}finally{setAttemptSaving(false)}};
+ const finishAttempt=async()=>{if(!activeAttempt)return;if(attemptSolved&&!attemptRating){setError('Choose an independence rating for a solved question.');return}setAttemptSaving(true);setError('');const durationSeconds=elapsedSeconds(activeAttempt);try{await request(`/api/learning/items/${activeAttempt.id}/attempts`,{method:'POST',body:{completed:attemptSolved,independenceRating:attemptSolved?Number(attemptRating):null,note:attemptNote.trim()||null,durationSeconds}});preload.current.clear();setQuestions(q=>q.map(x=>x.id===activeAttempt.id?{...x,status:attemptSolved?'COMPLETED':x.status==='COMPLETED'?'COMPLETED':'IN_PROGRESS'}:x));if(progress)setCatalogRevision(r=>r+1);setSummary(await request('/api/learning/summary'));setHistory(await request(`/api/learning/items/${activeAttempt.id}/attempts`));setHistoryId(activeAttempt.id);setActiveAttempt(null);setAttemptNote('')}catch(e){setError(e.message)}finally{setAttemptSaving(false)}};
  const discardAttempt=()=>{setActiveAttempt(null);setAttemptNote('');setError('')};
  const toggleAttemptPause=()=>{if(!activeAttempt)return;const now=Date.now();setActiveAttempt(current=>current.pausedAt?{...current,pausedSeconds:current.pausedSeconds+(now-current.pausedAt),pausedAt:null}:{...current,pausedAt:now});setTimerNow(now)};
  const showHistory=async id=>{if(historyId===id){setHistoryId(null);return}try{setHistory(await request(`/api/learning/items/${id}/attempts`));setHistoryId(id)}catch(e){setError(e.message)}};
- const retryCatalog=()=>{setError('');setCompaniesRevision(revision=>revision+1);setCatalogRevision(revision=>revision+1)};
+ const retryCatalog=()=>{setError('');preload.current.clear();setCompaniesRevision(revision=>revision+1);setCatalogRevision(revision=>revision+1)};
  const previewSync=async()=>{setSyncBusy(true);setError('');try{setSync(await request('/api/admin/catalog/sync/preview',{method:'POST'}))}catch(e){setError(e.message)}finally{setSyncBusy(false)}};
- const applySync=async()=>{if(!sync)return;setSyncBusy(true);try{await request('/api/admin/catalog/sync/apply',{method:'POST',body:{fingerprint:sync.fingerprint}});setSync(null);setCompanies(await request('/api/catalog/companies'));setPage(0);setCatalogRevision(revision=>revision+1);setError('Catalogue updated successfully.')}catch(e){setError(e.message)}finally{setSyncBusy(false)}};
+ const applySync=async()=>{if(!sync)return;setSyncBusy(true);try{await request('/api/admin/catalog/sync/apply',{method:'POST',body:{fingerprint:sync.fingerprint}});preload.current.clear();setSync(null);setCompanies(await request('/api/catalog/companies'));setPage(0);setCatalogRevision(revision=>revision+1);setError('Catalogue updated successfully.')}catch(e){setError(e.message)}finally{setSyncBusy(false)}};
  const topics=[...new Map(questions.flatMap(q=>JSON.parse(q.topics||'[]').map(t=>[t.toLowerCase().replace(/[^a-z0-9]+/g,'-'),t]))).entries()];
- return <div className="library-page"><div className="library-head"><div><div className="eyebrow"><span className="live-dot"/> YOUR LEARNING LIBRARY</div><h1>Practice with purpose.</h1><p>Company questions, organized by the topics they exercise.</p></div><label className="difficulty"><span>Show difficulty</span><button className={`switch ${difficulty?'on':''}`} disabled={savingDifficulty} role="switch" aria-label="Show difficulty" aria-checked={difficulty} onClick={()=>onDifficulty(!difficulty)}><i/></button></label></div>
+ return <div className="library-page"><div className="library-head"><div><div className="eyebrow"><span className="live-dot"/> YOUR LEARNING LIBRARY</div><h1>DSA question library</h1><p>Select a question to start a timed attempt.</p></div><label className="difficulty"><span>Show difficulty</span><button className={`switch ${difficulty?'on':''}`} aria-busy={savingDifficulty} disabled={savingDifficulty} role="switch" aria-label="Show difficulty" aria-checked={difficulty} onClick={()=>onDifficulty(!difficulty)}><i/></button></label></div>
   <div className="library-stats"><div><small>COMPANIES</small><b>{companies.length}</b></div><div><small>QUESTIONS DONE</small><b>{summary.completed}</b></div><div><small>IN YOUR REVIEW QUEUE</small><b>{summary.due}</b></div><div className="library-company"><small>CHOOSE A COMPANY</small><select value={company} onChange={e=>{setCompany(e.target.value);setPage(0)}}><option value="">All companies</option>{companies.map(c=><option key={c.slug} value={c.slug}>{c.name} ({c.total})</option>)}</select></div></div>
   {user.role==='ADMIN'&&<div className="sync-panel"><div><b>Source catalogue</b><span>Preview upstream changes before applying them. Personal progress is preserved.</span></div><button disabled={syncBusy} onClick={previewSync}>{syncBusy?'Checking…':'Preview sync'}</button>{sync&&<div className="sync-result"><span>{sync.rows.toLocaleString()} rows · {sync.companies} companies · {sync.newQuestions} new questions · {sync.newCompanyAssociations} new company links · {sync.titleUpdates} title changes · {sync.metadataUpdates} topic/difficulty changes · {sync.removedAssociations} source removals</span><button disabled={syncBusy} onClick={applySync}>{syncBusy?'Applying…':'Apply this revision'}</button><div className="sync-changes">{sync.changes.length?sync.changes.map((c,i)=><div key={i}><i className={`change-kind ${c.type.toLowerCase()}`}>{c.type.replaceAll('_',' ')}</i><b>{c.title}</b><span>{c.company} · {c.detail}</span></div>):<span>No catalogue differences were found.</span>}</div><small>Showing up to 60 changes. Removed source rows are archived; personal learning history is retained.</small></div>}</div>}
   <div className="progress-tabs" role="group" aria-label="Filter questions by progress">
     {[['','All questions'],['NOT_STARTED','To do'],['IN_PROGRESS','In progress'],['COMPLETED','Done']].map(([value,label])=>
       <button key={value} aria-pressed={progress===value} onClick={()=>{setProgress(value);setPage(0)}}>{label}</button>)}
   </div>
-  <div className="library-toolbar"><div className="library-search"><Search size={16}/><input placeholder="Search questions…" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/></div><select value={topic} onChange={e=>{setTopic(e.target.value);setPage(0)}}><option value="">All topics</option>{topics.map(([slug,name])=><option key={slug} value={slug}>{name}</option>)}</select><span>{questions.length} shown</span></div>
+  <div className="library-toolbar"><div className="library-search"><Search size={16}/><input placeholder="Search questions…" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/></div><select value={topic} onChange={e=>{setTopic(e.target.value);setPage(0)}}><option value="">All topics</option>{topics.map(([slug,name])=><option key={slug} value={slug}>{name}</option>)}</select><span aria-live="polite">{busy?'Loading…':questions.length+' shown'}</span></div>
   {error&&<div className="library-message" role="alert"><span>{error}</span><button onClick={retryCatalog}>Retry</button></div>}
-  {busy?<div className="library-empty">Loading your question library…</div>:error&&!questions.length?<div className="library-empty"><Waypoints size={24}/><b>Couldn’t load your question library.</b><span>Check your connection or sign in again, then retry.</span><button onClick={retryCatalog}>Try again</button></div>:questions.length===0?<div className="library-empty"><Waypoints size={24}/><b>{companies.length?'No questions match these filters yet.':'Your catalogue is ready to sync.'}</b><span>{companies.length?'Try another company, topic, or search.':user.role==='ADMIN'?'Use Preview sync to inspect the current public source catalogue.':'Ask the workspace owner to run the first source sync.'}</span>{!companies.length&&user.role==='ADMIN'&&<button onClick={previewSync}>Preview source sync</button>}</div>:<div className="question-list">{questions.map(q=><React.Fragment key={q.id}><article className="question-row" onClick={event=>{if(!event.target.closest('button,a'))startAttempt(q)}}><button className={`bookmark-button ${q.bookmarked?'saved':''}`} onClick={()=>toggleBookmark(q.id)} aria-label={q.bookmarked?'Remove bookmark':'Bookmark question'}><Bookmark size={16} fill={q.bookmarked?'currentColor':'none'}/></button><div className="question-info"><a href={q.url} target="_blank" rel="noreferrer" onClick={event=>{event.preventDefault();startAttempt(q)}} aria-label={`Start timed attempt for ${q.title}`}>{q.title}<Timer size={12}/></a><div className="question-tags">{JSON.parse(q.topics||'[]').map(t=><button key={t} onClick={()=>{setPage(0);setTopic(t.toLowerCase().replace(/[^a-z0-9]+/g,'-'))}}>{t}</button>)}<span>{JSON.parse(q.companies||'[]').join(' · ')}</span></div></div><div className="question-facts">{difficulty&&q.difficulty&&<span className={`difficulty-pill ${q.difficulty.toLowerCase()}`}>{q.difficulty}</span>}<span className={`status-pill ${q.status==='COMPLETED'?'completed':''}`}>{q.status==='COMPLETED'?'Done':q.status==='IN_PROGRESS'?'In progress':'To do'}</span></div><button className="record-button" onClick={()=>startAttempt(q)}><Timer size={13}/> {q.status==='COMPLETED'?'Reattempt':'Start attempt'} <ArrowRight size={14}/></button><button className="history-button" onClick={()=>showHistory(q.id)}>{historyId===q.id?'Hide':'History'}</button></article>{historyId===q.id&&<div className="attempt-history">{history.length?history.map((a,i)=><div key={i}><b>{a.outcome==='COMPLETED'?'Completed':'In progress'}</b>{a.durationSeconds!=null&&<span><Clock3 size={12}/> {formatDuration(a.durationSeconds)}</span>}{a.independenceRating&&<span>Independence {a.independenceRating}/5</span>}<time>{new Date(a.occurredAt).toLocaleString()}</time>{a.note&&<p>{a.note}</p>}</div>):<span>No attempts recorded for this question.</span>}</div>}</React.Fragment>)}</div>}
+  {busy?<div className="library-empty">Loading your question library…</div>:error&&!questions.length?<div className="library-empty"><Waypoints size={24}/><b>Couldn’t load your question library.</b><span>Check your connection or sign in again, then retry.</span><button onClick={retryCatalog}>Try again</button></div>:questions.length===0?<div className="library-empty"><Waypoints size={24}/><b>{companies.length?'No questions match these filters yet.':'Your catalogue is ready to sync.'}</b><span>{companies.length?'Try another company, topic, or search.':user.role==='ADMIN'?'Use Preview sync to inspect the current public source catalogue.':'Ask the workspace owner to run the first source sync.'}</span>{!companies.length&&user.role==='ADMIN'&&<button onClick={previewSync}>Preview source sync</button>}</div>:<div className="question-list">{questions.map(q=><React.Fragment key={q.id}><article className="question-row" onClick={event=>{if(!event.target.closest('button,a'))startAttempt(q)}}><button className={`bookmark-button ${q.bookmarked?'saved':''}`} onClick={()=>toggleBookmark(q.id)} aria-label={q.bookmarked?'Remove bookmark':'Bookmark question'}><Bookmark size={16} fill={q.bookmarked?'currentColor':'none'}/></button><div className="question-info"><a href={q.url} target="_blank" rel="noreferrer" onClick={event=>{event.preventDefault();startAttempt(q)}} aria-label={`Start timed attempt for ${q.title}`}>{q.title}<Timer size={12}/></a><div className="question-tags">{JSON.parse(q.topics||'[]').map(t=><button key={t} onClick={()=>{setPage(0);setTopic(t.toLowerCase().replace(/[^a-z0-9]+/g,'-'))}}>{t}</button>)}<Companies names={JSON.parse(q.companies||'[]')}/></div></div><div className="question-facts"><QuestionActions item={q} showDifficulty={difficulty} start={startAttempt}/></div><button className="history-button" onClick={()=>showHistory(q.id)}>{historyId===q.id?'Hide':'History'}</button></article>{historyId===q.id&&<div className="attempt-history">{history.length?history.map((a,i)=><div key={i}><b>{a.outcome==='COMPLETED'?'Completed':'In progress'}</b>{a.durationSeconds!=null&&<span><Clock3 size={12}/> {formatDuration(a.durationSeconds)}</span>}{a.independenceRating&&<span>Independence {a.independenceRating}/5</span>}<time>{new Date(a.occurredAt).toLocaleString()}</time>{a.note&&<p>{a.note}</p>}</div>):<span>No attempts recorded for this question.</span>}</div>}</React.Fragment>)}</div>}
   <div className="pager"><button disabled={page===0} onClick={()=>setPage(page-1)}>Previous</button><span>Page {page+1}</span><button disabled={questions.length<50} onClick={()=>setPage(page+1)}>Next</button></div>
   {activeAttempt&&createPortal(<div className="attempt-overlay"><section className="attempt-dialog" role="dialog" aria-modal="true" aria-labelledby="attempt-title"><div className="attempt-modal-head"><div><div className="eyebrow"><span className="live-dot"/> TIMED ATTEMPT</div><h2 id="attempt-title">{activeAttempt.title}</h2><p>Timer continues while you work. Paused time is excluded from the saved duration.</p></div><button className="attempt-close" aria-label="Discard timed attempt" onClick={discardAttempt}><X size={17}/></button></div><div className="attempt-clock"><small>ELAPSED TIME</small><strong>{formatDuration(elapsedSeconds(activeAttempt,timerNow))}</strong><span><i className={activeAttempt.pausedAt?'paused':''}/>{activeAttempt.pausedAt?'Paused':'Timer running'}</span></div><div className="attempt-links"><a href={activeAttempt.url} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Open question</a><button onClick={toggleAttemptPause}>{activeAttempt.pausedAt?<><Play size={14}/> Resume timer</>:<><Pause size={14}/> Pause timer</>}</button></div><label className="attempt-solved"><input type="checkbox" checked={attemptSolved} onChange={e=>setAttemptSolved(e.target.checked)}/><span>I solved this question</span></label>{attemptSolved&&<label className="attempt-rating">How independently did you solve it?<select value={attemptRating} onChange={e=>setAttemptRating(e.target.value)}><option value="">Choose a rating</option><option value="1">1 · Needed the solution</option><option value="2">2 · Needed several hints</option><option value="3">3 · Solved with some help</option><option value="4">4 · Mostly independent</option><option value="5">5 · Fully independent</option></select></label>}<label className="attempt-notes">Notes for this attempt<textarea rows="3" maxLength="2000" value={attemptNote} onChange={e=>setAttemptNote(e.target.value)} placeholder="What worked, or where did you get stuck?"/></label>{error&&<div className="attempt-error" role="alert">{error}</div>}<div className="attempt-modal-actions"><button className="attempt-discard" onClick={discardAttempt} disabled={attemptSaving}>Discard</button><button className="attempt-submit" onClick={finishAttempt} disabled={attemptSaving}><Check size={15}/>{attemptSaving?'Saving attempt…':'Stop timer & save attempt'}</button></div></section></div>,document.body)}
  </div>
@@ -327,7 +353,37 @@ function VideoLibrary({user}){
 function App() {
   if(import.meta.env.VITE_PREPTRACK_ENTRY_ONLY==='true') return <Welcome/>;
 
-  return <PrepTrackApp/>;
+  return <><PrepTrackApp/><ReleaseNotice/></>;
+}
+
+// Never interrupt an attempt or replace a form while someone is typing.
+function ReleaseNotice(){
+ const [available,setAvailable]=useState(false);
+ useEffect(()=>{
+   const current=document.querySelector('script[type=module][src]')?.getAttribute('src');
+   if(!current?.startsWith('/assets/'))return;
+   let last=Date.now();
+   async function check(){
+     if(document.hidden||Date.now()-last<60000)return;
+     last=Date.now();
+     try{
+       const response=await fetch('/',{cache:'no-store'});
+       if(!response.ok)return;
+       const page=new DOMParser().parseFromString(await response.text(),'text/html');
+       const latest=page.querySelector('script[type=module][src]')?.getAttribute('src');
+       if(latest?.startsWith('/assets/')&&latest!==current)setAvailable(true);
+     }catch{/* Try again on the next visit. */}
+   }
+   const timer=setInterval(check,300000);
+   document.addEventListener('visibilitychange',check);
+   return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',check)};
+ },[]);
+ if(!available)return null;
+ return <div className="update-notice" role="status">New version available
+   <button onClick={()=>location.reload()}>Refresh</button>
+   <button aria-label="Dismiss update" onClick={()=>setAvailable(false)}>×</button>
+ </div>;
+
 }
 
 function PrepTrackApp() {
@@ -338,9 +394,9 @@ function PrepTrackApp() {
   useEffect(()=>{request('/api/auth/me').then(user=>{setDifficulty(user.showDifficulty);setSession({loading:false,user,preview:false})}).catch(error=>setSession({loading:false,user:null,preview:error.status!==401}))},[]);
   const signOut=async()=>{try{await request('/api/auth/logout',{method:'POST'})}finally{setSession(s=>({...s,user:null}))}};
   const [savingDifficulty,setSavingDifficulty]=useState(false);
-  const saveDifficulty=async value=>{if(savingDifficulty||!session.user)return;setSavingDifficulty(true);try{const u=await request('/api/auth/preferences',{method:'POST',body:{showDifficulty:value,timezone:session.user.timezone||'Asia/Kolkata',theme:session.user.theme||'dark'}});setSession(s=>s.user?.id===u.id?{...s,user:u}:s);setDifficulty(u.showDifficulty)}catch(e){alert(e.message)}finally{setSavingDifficulty(false)}};
+  const saveDifficulty=async value=>{if(savingDifficulty||!session.user)return;setSavingDifficulty(true);setDifficulty(value);try{const u=await request('/api/auth/preferences',{method:'POST',body:{showDifficulty:value,timezone:session.user.timezone||'Asia/Kolkata',theme:session.user.theme||'dark'}});setSession(s=>s.user?.id===u.id?{...s,user:u}:s);setDifficulty(u.showDifficulty)}catch(e){setDifficulty(!value);alert(e.message)}finally{setSavingDifficulty(false)}};
   if(session.loading)return <div className="auth-loading"><span className="brand-mark"><span/><span/><span/><span/></span><p>Preparing your workspace…</p></div>;
-  return session.user&&!hasInvite?<Dashboard savingDifficulty={savingDifficulty} user={session.user} preview={session.preview} difficulty={difficulty} onDifficulty={saveDifficulty} onSignOut={signOut}/>:<AuthScreen preview={session.preview} onSignedIn={user=>{setDifficulty(!!user.showDifficulty);setSession({loading:false,user,preview:false})}}/>;
+  return session.user&&!hasInvite?<Dashboard key={session.user.id} savingDifficulty={savingDifficulty} user={session.user} preview={session.preview} difficulty={difficulty} onDifficulty={saveDifficulty} onSignOut={signOut}/>:<AuthScreen preview={session.preview} onSignedIn={user=>{setDifficulty(!!user.showDifficulty);setSession({loading:false,user,preview:false})}}/>;
 }
 
 function AuthScreen({preview,onSignedIn}) {

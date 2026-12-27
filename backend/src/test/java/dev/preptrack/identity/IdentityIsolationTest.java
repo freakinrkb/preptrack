@@ -99,6 +99,15 @@ class IdentityIsolationTest {
     }
 
     @Test
+    void learnerCanToggleMetadataWithoutChangingTheSavedPreference() throws Exception {
+        var learner=login("two@example.test","second-password-456");
+        mvc.perform(withSession(learner,get("/api/catalog/questions?includeDifficulty=true&company=amazon&status=NOT_STARTED")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].difficulty").value("EASY"));
+        mvc.perform(withSession(learner,get("/api/catalog/questions?company=amazon")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].difficulty").doesNotExist());
+    }
+
+    @Test
     void dsaAttemptsRemainPrivateToTheirOwner() throws Exception {
         MvcResult one=login("one@example.test","first-password-123");
         MvcResult two=login("two@example.test","second-password-456");

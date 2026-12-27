@@ -1,3 +1,4 @@
+import {SpeedCheck, startTiming, finishTiming} from './SpeedCheck';
 import {LectureGate} from './LectureAccess';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -28,6 +29,7 @@ const designSourceNames = {
 };
 
 const reviewingLectures = new URLSearchParams(location.search).get('review')==='lectures';
+const overviewPath='/api/learning/overview';
 const firstQuestions='/api/catalog/questions?page=0&size=50&includeDifficulty=true';
 
 // Only the current dashboard owns this cache. Signing out discards it.
@@ -41,10 +43,19 @@ function loadPage(cache,path){
  return pending;
 }
 
-function Dashboard({ user, savingDifficulty, preview, difficulty, onDifficulty, onSignOut }) {
-  const [active, setActive] = useState(location.pathname==='/videos'||reviewingLectures?'LLD video library':'Overview');
+function Dashboard({ user, initialQuestions, savingDifficulty, preview, difficulty, onDifficulty, onSignOut }) {
+  useEffect(()=>{finishTiming('Open');finishTiming('Login')},[]);
+  const setActive=page=>{
+    if(page==='DSA library')startTiming('Questions');
+    setActivePage(page);
+  };
+  const [active, setActivePage] = useState(location.pathname==='/videos'||reviewingLectures?'LLD video library':'Overview');
   const [notice, setNotice] = useState('');
-  const preload=React.useRef(new Map());
+  const preload=React.useRef(null);
+  if(!preload.current){
+    preload.current=new Map();
+    if(initialQuestions)preload.current.set(firstQuestions,{pending:Promise.resolve(initialQuestions),expires:Date.now()+90000});
+  }
   useEffect(()=>{
     if(active==='Overview')loadPage(preload.current,firstQuestions);
   },[active]);
@@ -52,8 +63,18 @@ function Dashboard({ user, savingDifficulty, preview, difficulty, onDifficulty, 
   const [reviewTarget,setReviewTarget]=useState(null);
   const [weekActivity,setWeekActivity]=useState({days:[],activeDays:0,totalAttempts:0,today: new Date().toISOString().slice(0,10)});
   const [catalogStats,setCatalogStats]=useState({companies:0,questions:0,dsaDone:0,due:0,streak:0,activities:[],systemItems:[],lldItems:[]});
-  useEffect(()=>{if(active!=='Overview'&&active!=='LLD video library')return;Promise.all([request('/api/catalog/companies'),request('/api/catalog/summary'),request('/api/learning/summary'),request('/api/learning/recent'),request('/api/design/library?track=SYSTEM_DESIGN'),request('/api/design/library?track=LLD'),request('/api/learning/reviews?track=ALL'),request('/api/learning/insights?track=ALL')]).then(([cs,catalog,dsa,a,sd,lld,reviews,insights])=>setCatalogStats({companies:cs.length,questions:Number(catalog.questions||0),dsaDone:Number(dsa.completed||0),due:reviews.length,streak:insights.streakDays,activities:a,systemItems:sd,lldItems:lld})).catch(()=>{})},[active]);
-  useEffect(()=>{if(active!=='Overview')return;request('/api/learning/activity').then(setWeekActivity).catch(()=>setWeekActivity({days:[],activeDays:0,totalAttempts:0,today:new Date().toISOString().slice(0,10)}))},[active]);
+  useEffect(()=>{
+    if(active!=='Overview'&&active!=='LLD video library')return;
+    const cache=preload.current;
+    // Refresh progress on return. DSA can reuse the in-flight overview request.
+    cache.delete(overviewPath);
+    loadPage(cache,overviewPath).then(({companies,counts,design,recent,activity,streak})=>{
+      setWeekActivity(activity);
+      setCatalogStats({companies:companies.length,questions:counts.questions,dsaDone:counts.completed,
+        due:counts.due,streak,activities:recent,systemItems:design.filter(i=>i.track==='SYSTEM_DESIGN'),
+        lldItems:design.filter(i=>i.track==='LLD')});
+    }).catch(()=>toast('Could not refresh progress. Reopen Overview to retry.'));
+  },[active]);
   const liveTracks=tracks.map(t=>{if(t.id==='dsa')return{...t,total:catalogStats.questions,done:catalogStats.dsaDone,tag:`${catalogStats.companies} ${catalogStats.companies===1?'COMPANY':'COMPANIES'}`};const items=t.id==='system'?catalogStats.systemItems:catalogStats.lldItems;return{...t,total:items.length,done:items.filter(i=>i.status==='COMPLETED').length,tag:`${items.length} STUDY ITEMS`,next:items.find(i=>i.status!=='COMPLETED')?.title||t.next}});
   useEffect(()=>{
     const key=e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setSearchOpen(true)}};
@@ -129,11 +150,18 @@ function QuestionActions({item,showDifficulty,start}){
 
 function DsaLibrary({preload,savingDifficulty,user,difficulty,onDifficulty,reviewTarget,onReviewTargetConsumed}){
  const [companies,setCompanies]=useState([]),[company,setCompany]=useState(''),[questions,setQuestions]=useState([]),[query,setQuery]=useState(''),[topic,setTopic]=useState(''),[busy,setBusy]=useState(true),[error,setError]=useState(''),[sync,setSync]=useState(null),[syncBusy,setSyncBusy]=useState(false),[page,setPage]=useState(0),[historyId,setHistoryId]=useState(null),[history,setHistory]=useState([]),[catalogRevision,setCatalogRevision]=useState(0),[companiesRevision,setCompaniesRevision]=useState(0);
+ useEffect(()=>{if(!busy&&questions.length)finishTiming('Questions')},[busy,questions]);
  const [progress,setProgress]=useState('');
  const attemptStorageKey=`preptrack:active-attempt:${user.id||user.email}`;
  const [activeAttempt,setActiveAttempt]=useState(()=>{try{return JSON.parse(localStorage.getItem(attemptStorageKey)||'null')}catch{return null}}),[timerNow,setTimerNow]=useState(()=>Date.now()),[attemptSolved,setAttemptSolved]=useState(false),[attemptRating,setAttemptRating]=useState(''),[attemptNote,setAttemptNote]=useState(''),[attemptSaving,setAttemptSaving]=useState(false);
  const [summary,setSummary]=useState({completed:0,tracked:0,due:0});
- useEffect(()=>{request('/api/catalog/companies').then(setCompanies).catch(e=>setError(e.message));request('/api/learning/summary').then(setSummary).catch(()=>{});},[companiesRevision]);
+ useEffect(()=>{
+   let current=true;
+   loadPage(preload.current,overviewPath).then(({companies,counts})=>{
+     if(current){setCompanies(companies);setSummary({completed:counts.completed,due:counts.dsaDue})}
+   }).catch(e=>{if(current)setError(e.message)});
+   return ()=>{current=false};
+ },[companiesRevision]);
  useEffect(()=>{if(reviewTarget?.track==='DSA'){setCompany('');setTopic('');setProgress('');setQuery(reviewTarget.title);setPage(0);onReviewTargetConsumed?.()}},[reviewTarget?.id]);
  useEffect(()=>{
    let current=true;
@@ -353,7 +381,7 @@ function VideoLibrary({user}){
 function App() {
   if(import.meta.env.VITE_PREPTRACK_ENTRY_ONLY==='true') return <Welcome/>;
 
-  return <><PrepTrackApp/><ReleaseNotice/></>;
+  return <><PrepTrackApp/><ReleaseNotice/><SpeedCheck/></>;
 }
 
 // Never interrupt an attempt or replace a form while someone is typing.
@@ -390,23 +418,32 @@ function PrepTrackApp() {
   const [session,setSession]=useState({loading:true,user:null,preview:false});
   const [difficulty,setDifficulty]=useState(false);
   const hasInvite=new URLSearchParams(location.search).has('invite');
-  useEffect(()=>{const expireSession=()=>setSession({loading:false,user:null,preview:false});window.addEventListener('preptrack:session-expired',expireSession);return()=>window.removeEventListener('preptrack:session-expired',expireSession)},[]);
-  useEffect(()=>{request('/api/auth/me').then(user=>{setDifficulty(user.showDifficulty);setSession({loading:false,user,preview:false})}).catch(error=>setSession({loading:false,user:null,preview:error.status!==401}))},[]);
-  const signOut=async()=>{try{await request('/api/auth/logout',{method:'POST'})}finally{setSession(s=>({...s,user:null}))}};
+  useEffect(()=>{const expireSession=()=>setSession(s=>({...s,initialQuestions:null,user:null}));window.addEventListener('preptrack:session-expired',expireSession);return()=>window.removeEventListener('preptrack:session-expired',expireSession)},[]);
+  const firstToken=React.useRef(null);
+  useEffect(()=>{
+    let active=true;
+    request('/api/auth/session').then(({user,signupEnabled,csrf})=>{
+      if(!active)return;
+      firstToken.current=csrf;
+      setDifficulty(!!user?.showDifficulty);
+      setSession({loading:false,user,signupEnabled,preview:false});
+    }).catch(()=>{if(active)setSession({loading:false,user:null,preview:true})});
+    return ()=>{active=false};
+  },[]);
+  const takeToken=()=>{const token=firstToken.current;firstToken.current=null;return token};
+  const signOut=async()=>{try{await request('/api/auth/logout',{method:'POST'})}finally{setSession(s=>({...s,user:null,initialQuestions:null}))}};
   const [savingDifficulty,setSavingDifficulty]=useState(false);
   const saveDifficulty=async value=>{if(savingDifficulty||!session.user)return;setSavingDifficulty(true);setDifficulty(value);try{const u=await request('/api/auth/preferences',{method:'POST',body:{showDifficulty:value,timezone:session.user.timezone||'Asia/Kolkata',theme:session.user.theme||'dark'}});setSession(s=>s.user?.id===u.id?{...s,user:u}:s);setDifficulty(u.showDifficulty)}catch(e){setDifficulty(!value);alert(e.message)}finally{setSavingDifficulty(false)}};
   if(session.loading)return <div className="auth-loading"><span className="brand-mark"><span/><span/><span/><span/></span><p>Preparing your workspace…</p></div>;
-  return session.user&&!hasInvite?<Dashboard key={session.user.id} savingDifficulty={savingDifficulty} user={session.user} preview={session.preview} difficulty={difficulty} onDifficulty={saveDifficulty} onSignOut={signOut}/>:<AuthScreen preview={session.preview} onSignedIn={user=>{setDifficulty(!!user.showDifficulty);setSession({loading:false,user,preview:false})}}/>;
+  return session.user&&!hasInvite?<Dashboard initialQuestions={session.initialQuestions} key={session.user.id} savingDifficulty={savingDifficulty} user={session.user} preview={session.preview} difficulty={difficulty} onDifficulty={saveDifficulty} onSignOut={signOut}/>:<AuthScreen takeToken={takeToken} openSignup={!!session.signupEnabled} preview={session.preview} onSignedIn={({firstQuestions:initialQuestions,...user})=>{setDifficulty(!!user.showDifficulty);setSession(s=>({...s,initialQuestions,user,preview:false}))}}/>;
 }
 
-function AuthScreen({preview,onSignedIn}) {
+function AuthScreen({preview,onSignedIn,openSignup,takeToken}) {
  const params=new URLSearchParams(location.search), inviteToken=params.get('invite'), inviteEmail=params.get('email'), ownerSetup=params.get('setup')==='owner';
- const [mode,setMode]=useState(inviteToken?'accept':ownerSetup?'owner':'login'),[email,setEmail]=useState(inviteEmail||''),[password,setPassword]=useState(''),[secret,setSecret]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- const [openSignup,setOpenSignup]=useState(false);
- useEffect(()=>{request('/api/auth/signup').then(data=>{
-   if(data?.enabled){setOpenSignup(true);if(location.pathname==='/signup'&&!inviteToken&&!ownerSetup)setMode('signup')}
- }).catch(()=>{})},[]);
- const submit=async e=>{e.preventDefault();setError('');setBusy(true);try{let user;if(mode==='signup')user=await request('/api/auth/signup',{method:'POST',body:{email,password}});else if(mode==='login')user=await request('/api/auth/login',{method:'POST',body:{email,password}});else if(mode==='owner')user=await request('/api/auth/bootstrap',{method:'POST',headers:{'X-PrepTrack-Bootstrap':secret},body:{email,password}});else{await request('/api/auth/invites/accept',{method:'POST',body:{email,token:inviteToken,password}});user=await request('/api/auth/login',{method:'POST',body:{email,password}})}history.replaceState({},'',reviewingLectures?'/?review=lectures':location.pathname==='/signup'?'/':location.pathname);window.scrollTo(0,0);onSignedIn(user)}catch(err){setError(err.status===409?'That email is already registered. Sign in instead.':err.status===429?'Too many attempts. Try again in 15 minutes.':err.status===401?'Check your email and password.':'Could not complete your request. Please try again.')}finally{setBusy(false)}};
+ const [mode,setMode]=useState(inviteToken?'accept':ownerSetup?'owner':openSignup&&location.pathname==='/signup'?'signup':'login'),[email,setEmail]=useState(inviteEmail||''),[password,setPassword]=useState(''),[secret,setSecret]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ useEffect(()=>{finishTiming('Open')},[]);
+ const loginPath=reviewingLectures||location.pathname==='/videos'?'/api/auth/login':'/api/auth/login?start=true';
+ const submit=async e=>{e.preventDefault();startTiming('Login');setError('');setBusy(true);try{let user;if(mode==='signup')user=await request('/api/auth/signup',{method:'POST',csrfToken:takeToken(),body:{email,password}});else if(mode==='login')user=await request(loginPath,{method:'POST',csrfToken:takeToken(),body:{email,password}});else if(mode==='owner')user=await request('/api/auth/bootstrap',{method:'POST',headers:{'X-PrepTrack-Bootstrap':secret},body:{email,password}});else{await request('/api/auth/invites/accept',{method:'POST',body:{email,token:inviteToken,password}});user=await request(loginPath,{method:'POST',csrfToken:takeToken(),body:{email,password}})}history.replaceState({},'',reviewingLectures?'/?review=lectures':location.pathname==='/signup'?'/':location.pathname);window.scrollTo(0,0);onSignedIn(user)}catch(err){setError(err.status===409?'That email is already registered. Sign in instead.':err.status===429?'Too many attempts. Try again in 15 minutes.':err.status===401?'Check your email and password.':'Could not complete your request. Please try again.')}finally{setBusy(false)}};
  function change(target){
   setMode(target);setPassword('');setError('');setSecret('');
   const path=target==='signup'?'/signup':location.pathname==='/videos'?'/videos':'/';

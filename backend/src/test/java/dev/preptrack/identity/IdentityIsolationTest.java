@@ -91,6 +91,26 @@ class IdentityIsolationTest {
     }
 
     @Test
+    void anonymousBootstrapAndAuthenticatedOverviewAreSeparated() throws Exception {
+        mvc.perform(get("/api/auth/session")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.csrf.token").isNotEmpty())
+            .andExpect(jsonPath("$.user").doesNotExist())
+            .andExpect(jsonPath("$.signupEnabled").value(true));
+        mvc.perform(get("/api/learning/overview")).andExpect(status().isUnauthorized());
+        var result=mvc.perform(post("/api/auth/login?start=true").with(csrf()).contentType("application/json")
+            .content("""
+                {"email":"one@example.test","password":"first-password-123"}
+                """)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.firstQuestions[0].title").value("Two Sum")).andReturn();
+        mvc.perform(withSession(result,get("/api/auth/session")))
+            .andExpect(jsonPath("$.user.email").value("one@example.test"));
+        mvc.perform(withSession(result,get("/api/learning/overview")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.counts.completed").value(0))
+            .andExpect(jsonPath("$.companies[0].total").value(1))
+            .andExpect(jsonPath("$.activity.days.length()").value(7));
+    }
+
+    @Test
     void adminInviteEndpointRejectsRegularUsers() throws Exception {
         MvcResult user = login("one@example.test", "first-password-123");
         mvc.perform(withSession(user, post("/api/auth/admin/invites"))

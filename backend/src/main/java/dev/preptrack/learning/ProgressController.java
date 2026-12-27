@@ -28,6 +28,41 @@ public class ProgressController {
         this.mapper = mapper;
     }
 
+    @GetMapping("/overview")
+    @org.springframework.transaction.annotation.Transactional(readOnly=true)
+    Map<String,Object> overview(Authentication auth) {
+        UUID uid=userId(auth.getName());
+        var counts=jdbc.queryForMap("""
+            SELECT (SELECT count(*) FROM content_item WHERE track='DSA' AND lifecycle='ACTIVE') AS questions,
+                   count(*) FILTER (WHERE ci.track='DSA' AND ls.status='COMPLETED') AS completed,
+                   count(*) FILTER (WHERE ci.track='DSA' AND ls.next_review_at<=now()) AS "dsaDue",
+                   count(*) FILTER (WHERE ci.lifecycle='ACTIVE' AND ls.next_review_at<=now()) AS due
+              FROM learning_state ls JOIN content_item ci ON ci.id=ls.content_item_id
+             WHERE ls.user_id=?
+            """,uid);
+        var companies=jdbc.queryForList("""
+            SELECT c.name,c.slug,count(ci.id) FILTER(WHERE ci.lifecycle='ACTIVE') AS total
+            FROM company c LEFT JOIN content_company cc ON cc.company_id=c.id
+            LEFT JOIN content_item ci ON ci.id=cc.content_item_id GROUP BY c.id ORDER BY c.name
+            """);
+        // The dashboard needs search labels and completion only, never full design workspaces.
+        var design=jdbc.queryForList("""
+            SELECT ci.id,ci.track,ci.display_title AS title,coalesce(ls.status,'NOT_STARTED') AS status
+            FROM catalogue_item ci LEFT JOIN learning_state ls ON ls.content_item_id=ci.id AND ls.user_id=?
+            WHERE ci.track IN ('SYSTEM_DESIGN','LLD') AND ci.lifecycle='ACTIVE'
+            AND EXISTS (SELECT 1 FROM source_item si WHERE si.content_item_id=ci.id AND si.active)
+            ORDER BY ci.display_title
+            """,uid);
+        var recent=jdbc.queryForList("""
+            SELECT ci.id,ci.track,ci.display_title AS title,la.outcome,la.independence_rating AS "independenceRating",
+                   la.confidence,la.duration_seconds AS "durationSeconds",la.occurred_at AS "occurredAt"
+            FROM learning_attempt la JOIN catalogue_item ci ON ci.id=la.content_item_id
+            WHERE la.user_id=? ORDER BY la.occurred_at DESC LIMIT 5
+            """,uid);
+        return Map.of("counts",counts,"companies",companies,"design",design,"recent",recent,
+                      "activity",activity(auth),"streak",streakDays(uid));
+    }
+
     @GetMapping("/reviews")
     Object reviews(Authentication auth, @RequestParam(defaultValue = "ALL") String track) {
         String normalized = normalizeTrack(track, true);
@@ -113,9 +148,10 @@ public class ProgressController {
             )
             SELECT to_char(days.day, 'YYYY-MM-DD') AS date, count(a.id) AS attempts
             FROM days LEFT JOIN learning_attempt a
-              ON a.user_id=? AND (a.occurred_at AT TIME ZONE ?)::date=days.day
+              ON a.user_id=? AND a.occurred_at >= (days.day::timestamp AT TIME ZONE ?)
+                AND a.occurred_at < ((days.day+1)::timestamp AT TIME ZONE ?)
             GROUP BY days.day ORDER BY days.day
-            """, firstDay, today, userId, zoneId.getId());
+            """, firstDay, today, userId, zoneId.getId(), zoneId.getId());
         int totalAttempts = days.stream().mapToInt(day -> ((Number) day.get("attempts")).intValue()).sum();
         long activeDays = days.stream().filter(day -> ((Number) day.get("attempts")).intValue() > 0).count();
         return Map.of("timezone", zoneId.getId(), "today", today.toString(), "days", days,

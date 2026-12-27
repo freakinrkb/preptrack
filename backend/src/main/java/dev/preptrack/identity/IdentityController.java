@@ -1,5 +1,6 @@
 package dev.preptrack.identity;
 
+import dev.preptrack.learning.QuestionPages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -30,17 +31,34 @@ import java.util.Base64;
 @RequestMapping("/api/auth")
 public class IdentityController {
     private final JdbcTemplate jdbc;
+    private final QuestionPages pages;
+    private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(IdentityController.class);
     private final PasswordEncoder passwords;
     private final AuthenticationManager authenticationManager;
     private final AuthAttemptRateLimiter rateLimiter;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public IdentityController(JdbcTemplate jdbc, PasswordEncoder passwords, AuthenticationManager authenticationManager,
-                              AuthAttemptRateLimiter rateLimiter) {
+                              AuthAttemptRateLimiter rateLimiter, QuestionPages pages) {
+        this.pages=pages;
         this.jdbc = jdbc;
         this.passwords = passwords;
         this.authenticationManager = authenticationManager;
         this.rateLimiter = rateLimiter;
+    }
+
+    // One private, non-cacheable bootstrap response for the current browser.
+    @GetMapping("/session")
+    ResponseEntity<?> session(Authentication auth, HttpServletRequest request) {
+        var result = new java.util.HashMap<String,Object>();
+        result.put("signupEnabled", signupEnabled);
+        if (auth == null || !auth.isAuthenticated() ||
+                auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) {
+            result.put("csrf", csrf(request));
+        } else {
+            result.put("user", profile(auth.getName()));
+        }
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(result);
     }
 
     @GetMapping("/csrf")
@@ -96,11 +114,20 @@ public class IdentityController {
     }
 
     @PostMapping("/login")
-    ResponseEntity<?> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
+    ResponseEntity<?> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
+                            @RequestParam(defaultValue="false") boolean start) {
         String email = normalize(body.email());
         requireAttempt("login:" + email, 10);
         login(email, body.password(), request);
-        return ResponseEntity.ok(profile(email));
+        var user=profile(email);
+        if (start) {
+            // Authentication has succeeded. A catalogue outage must not block sign-in.
+            try { user.put("firstQuestions", pages.firstPage(email)); }
+            catch (org.springframework.dao.DataAccessException unavailable) {
+                log.warn("Skipping initial question page after database error", unavailable);
+            }
+        }
+        return ResponseEntity.ok(user);
     }
 
     @GetMapping("/me")

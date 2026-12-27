@@ -21,7 +21,7 @@ public class SecurityConfiguration {
         return http
             .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/signup", "/api/auth/csrf", "/api/auth/bootstrap", "/api/auth/login", "/api/auth/invites/accept", "/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/api/auth/session", "/api/auth/signup", "/api/auth/csrf", "/api/auth/bootstrap", "/api/auth/login", "/api/auth/invites/accept", "/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/public/videos", "/api/public/videos/**").denyAll()
                 .requestMatchers("/api/auth/admin/**", "/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())

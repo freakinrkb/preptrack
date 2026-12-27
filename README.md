@@ -1,8 +1,12 @@
 # PrepTrack
 
-[Create your PrepTrack account](https://desktop-otbm7k5.taile19751.ts.net:8443/signup) · [Sign in](https://desktop-otbm7k5.taile19751.ts.net:8443/)
+[Explore PrepTrack](https://preptrack-self.vercel.app/) · [Create your PrepTrack account](https://desktop-otbm7k5.taile19751.ts.net:8443/signup) · [Sign in](https://desktop-otbm7k5.taile19751.ts.net:8443/)
 
 Practice DSA, system design and low-level design. Track attempts, bookmarks and reviews in your own account. No Tailscale installation or GitHub login is required for the public site. It runs on the owner’s laptop and may be offline.
+
+## Find your next session
+
+Use **Ctrl+K** or **⌘K** to find a question, design case or workspace page. The overview shows your activity over the past week, progress by track and reviews due.
 
 ## Lectures
 

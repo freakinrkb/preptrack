@@ -1,3 +1,4 @@
+import LecturePlayer from './LecturePlayer';
 import {SpeedCheck, startTiming, finishTiming} from './SpeedCheck';
 import {LectureGate} from './LectureAccess';
 import React, { useEffect, useState } from 'react';
@@ -359,7 +360,7 @@ function VideoLibrary({user}){
  useEffect(()=>{refresh()},[]);
  const modules=[...new Set(videos.map(video=>video.module).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  const visible=videos.filter(video=>{const text=`${video.title} ${video.module} ${video.description||''}`.toLowerCase();return(!query||text.includes(query.toLowerCase()))&&(!moduleFilter||video.module===moduleFilter)});
- const playerUrl=video=>`/api/media/videos/${video.id}/stream`;
+
  const shareUrl=(()=>{if(typeof window==='undefined')return '';return new URL('/videos',window.location.origin).href})();
  const changeDraft=(key,value)=>setDraft(current=>({...current,[key]:value}));
  const selectedBytes=files.reduce((total,file)=>total+file.size,0);
@@ -368,7 +369,7 @@ function VideoLibrary({user}){
  return <div className="video-page">
   <header className="video-hero"><div className="video-hero-copy"><div className="eyebrow"><span className="live-dot"/>YOUR LEARNING LIBRARY · LLD VIDEOS</div><h1>LLD, explained on screen.</h1><p>Choose a chapter to start watching. Lecture access is tied to your account.</p><div className="video-hero-meta"><span><Film size={14}/>{videos.length} {videos.length===1?'lecture':'lectures'}</span><span><ShieldCheck size={14}/>Approved learners only</span></div></div><div className="video-hero-orb"><span className="video-orbit video-orbit-a"/><span className="video-orbit video-orbit-b"/><span className="video-orb-icon"><Play size={27} fill="currentColor"/></span></div></header>
   {canManage&&<div className="video-owner-bar"><div><span className="video-owner-icon"><HardDrive size={17}/></span><div><b>Windows SSD storage</b><small>{storage?`${formatVideoBytes(storage.usedBytes)} used · ${formatVideoBytes(storage.availableBytes)} free · ${formatVideoBytes(storage.maxFileBytes)} maximum per file`:'Media is saved on this laptop.'}</small></div></div>{shareUrl&&<a href={shareUrl} target="_blank" rel="noreferrer">Open lecture page <ExternalLink size={14}/></a>}</div>}
-  {canManage&&<section className="video-upload-panel"><div className="video-section-title"><div><div className="eyebrow muted">OWNER TOOL · LOCAL SSD</div><h2>Add chapter videos</h2><p>Open PrepTrack in a browser on Windows, then upload one chapter per batch. Filenames supply lecture titles and numbered prefixes set the order. Files upload one at a time to this laptop.</p></div><span className="video-upload-mark"><Upload size={18}/></span></div>
+  {canManage&&<details className="video-upload-panel"><summary style={{cursor:"pointer"}}>Add chapter videos</summary><div className="video-section-title"><div><div className="eyebrow muted">OWNER TOOL · LOCAL SSD</div><h2>Add chapter videos</h2><p>Open PrepTrack in a browser on Windows, then upload one chapter per batch. Filenames supply lecture titles and numbered prefixes set the order. Files upload one at a time to this laptop.</p></div><span className="video-upload-mark"><Upload size={18}/></span></div>
    <form className="video-upload-form" onSubmit={upload}>
     <label>Title override (single file only)<input maxLength="200" value={draft.title} onChange={e=>changeDraft('title',e.target.value)} placeholder="Leave blank to use the file name"/></label>
     <label>Chapter name<input required maxLength="120" value={draft.module} onChange={e=>changeDraft('module',e.target.value)} placeholder="e.g. 01 · Object-oriented design"/></label>
@@ -383,7 +384,7 @@ function VideoLibrary({user}){
     {error&&<div className="video-error video-upload-wide">{error}</div>}{notice&&<div className="video-notice video-upload-wide"><Check size={14}/>{notice}</div>}
     <button className="video-upload-submit video-upload-wide" disabled={busy||!draft.rightsConfirmed||!draft.module.trim()||!files.length}>{busy?'Adding videos…':'Add videos to library'} <ArrowRight size={15}/></button>
    </form>
-  </section>}
+  </details>}
   <div className="video-toolbar"><div className="library-search"><Search size={16}/><input aria-label="Search lectures" placeholder="Search lectures or topics…" value={query} onChange={e=>setQuery(e.target.value)}/></div><select aria-label="Filter by module" value={moduleFilter} onChange={e=>setModuleFilter(e.target.value)}><option value="">All modules</option>{modules.map(module=><option key={module}>{module}</option>)}</select><span>{visible.length} shown</span></div>
   {error&&!canManage&&<div className="video-error">{error}</div>}{notice&&!canManage&&<div className="video-notice"><Check size={14}/>{notice}</div>}
   {loading?<div className="video-empty">Loading lectures…</div>:visible.length===0?<div className="video-empty"><Film size={26}/><b>{videos.length?'No lectures match this search.':!canManage?'Lectures are being prepared.':'Your video library is ready.'}</b><span>{videos.length?'Try another title or module.':!canManage?'Published lessons will appear here.':'Choose an MP4 or WebM file above to add your first LLD lecture.'}</span></div>:<div className="video-grid">{visible.map((video,index)=><article className="video-card surface-action" onClick={e=>{if(!e.target.closest('button,a,details,input,select,textarea'))setSelected(video)}} key={video.id}>
@@ -392,7 +393,7 @@ function VideoLibrary({user}){
     {canManage&&<div className="video-admin-actions"><span>{formatVideoBytes(video.byteSize||0)} · {video.fileName}</span><button onClick={()=>setPublished(video)}>{video.status==='PUBLISHED'?'Hide from viewers':'Show to approved learners'}</button></div>}
     <button className="video-watch" onClick={()=>setSelected(video)}>Watch lecture <ArrowRight size={14}/></button>
    </div></article>)}</div>}
-  {selected&&<div className="video-modal" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null)}}><section className="video-modal-card" role="dialog" aria-modal="true" aria-labelledby="video-dialog-title"><header><div><span>{selected.module}</span><h2 id="video-dialog-title">{selected.title}</h2></div><button className="icon-button" onClick={()=>setSelected(null)} aria-label="Close video"><X size={18}/></button></header><video key={selected.id} controls autoPlay playsInline preload="metadata" src={playerUrl(selected)}/><p>{selected.description||'Follow along with this LLD lecture.'}</p>{selected.sourceAttribution&&<small>{selected.sourceAttribution}</small>}</section></div>}
+  {selected&&<LecturePlayer lecture={selected} playlist={visible} select={setSelected}/>}
  </div>;
 }
 

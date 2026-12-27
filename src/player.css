@@ -1,0 +1,44 @@
+html:has(.lecture-player[open]),body:has(.lecture-player[open]){overflow:hidden}
+.lecture-player{position:fixed;inset:0;margin:auto;padding:0;border:1px solid #384740;border-radius:18px;width:min(1260px,96vw);max-width:96vw;max-height:94dvh;background:#121916;color:#f0f5f2;box-shadow:0 24px 100px #0009}
+.lecture-player::backdrop{background:#030806dc;backdrop-filter:blur(8px)}
+.watch-body{padding:16px}
+.watch-body header,.watch-main nav,.watch-body button{display:flex;align-items:center;gap:8px}
+.watch-body header,.watch-main nav{justify-content:space-between}
+.watch-body header{padding:0 2px 14px}
+.watch-body header div{min-width:0}
+.watch-body small{display:block;font-size:12px;color:#9ab6a8;font-weight:500;overflow-wrap:anywhere}
+.watch-body header small,.watch-body h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watch-body h2{font:650 19px/1.4 Manrope,sans-serif;margin:3px 0 0}
+.watch-body button{font-size:14px;font-weight:600;line-height:1.4;font-family:inherit;color:#e2eee8;background:#212c27;border:1px solid #35473e;border-radius:10px;min-height:40px;padding:8px 11px;cursor:pointer}
+.watch-body button:disabled{opacity:.42;cursor:default}
+.watch-body button:enabled:hover{background:#314139}
+.watch-body :focus-visible{outline:2px solid #9ae8c4;outline-offset:-2px}
+.watch-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(265px,25vw,330px);gap:16px}
+.watch-main{min-width:0}
+.lecture-screen{position:relative;background:black;border-radius:10px;overflow:hidden}
+.lecture-screen video{display:block;width:100%;aspect-ratio:16/9;max-height:calc(94dvh - 230px);object-fit:contain}
+.lecture-screen>span,.lecture-screen>div{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);font-size:14px;text-align:center;padding:10px;background:#0c1510dc;border-radius:10px}
+.lecture-screen>span{pointer-events:none}
+.lecture-screen>div{width:min(90%,375px)}
+.lecture-screen button{margin:auto;background:#a6edcb;color:#112419}
+.lecture-screen button:enabled:hover{background:#caf7de}
+.watch-main nav{margin-top:10px;color:#aac0b5;font-size:13px}
+.watch-notes{margin-top:10px;max-height:55px;overflow:auto;color:#b4c6bd;font-size:13px;overflow-wrap:anywhere}
+.watch-layout aside{position:relative;background:#19211e;border-radius:12px;min-height:0}
+.watch-layout h3{font-size:15px;margin:13px 14px}
+.watch-list{position:absolute;inset:45px 0 0;overflow:auto;overscroll-behavior:contain;padding:0 6px 6px;scrollbar-color:#53655c transparent}
+.watch-list button{width:100%;background:none;border-color:transparent;text-align:left;overflow-wrap:anywhere;font-size:14px;line-height:1.45;gap:12px}
+.watch-list button span{flex:0 0 23px;color:#9ab6a8;font:12px monospace}
+.watch-list button[aria-current]{background:#243e33;border-color:#49725f;color:#acf1d0}
+@media(max-width:800px) and (orientation:portrait),(max-width:610px){
+ .watch-body{padding:10px}.watch-layout{grid-template-columns:100%;gap:8px}
+ .watch-layout aside{height:clamp(115px,calc(92dvh - 54vw - 230px),40dvh);overflow:hidden}
+ .watch-body h2{font-size:16px}.watch-body header{padding-bottom:9px}
+ .lecture-screen video{max-height:45dvh}.watch-notes{max-height:36px}
+}
+@media(max-height:510px) and (orientation:landscape){
+ .watch-layout{grid-template-columns:minmax(0,1fr) 32%}
+ .watch-body{padding:7px}.watch-body header{padding:0 0 5px}
+ .watch-notes,.watch-body header small{display:none}.watch-main nav{margin-top:4px}
+ .lecture-screen video{max-height:calc(94dvh - 110px)}
+}

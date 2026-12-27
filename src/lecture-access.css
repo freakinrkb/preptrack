@@ -1,0 +1,10 @@
+.lecture-access{padding:24px;margin:0 0 18px;border:1px solid #36483f;border-radius:16px;background:#18231e;color:#edf6f1;overflow-wrap:anywhere}
+.lecture-access h2{font:700 22px Manrope,sans-serif;margin:8px 0}
+.lecture-access p{color:#b4c6bd;font-size:14px;line-height:1.55;margin:6px 0 14px}
+.lecture-access small{font:11px 'DM Mono',monospace;color:#98cbb1}
+.lecture-access button{border:1px solid #528068;border-radius:8px;color:#bdedd4;background:#213d30;padding:9px 15px;font-weight:600;cursor:pointer}
+.lecture-access button:hover{background:#31523f}
+.lecture-access button:disabled{opacity:.6}
+.lecture-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid #36483f}
+.lecture-row>div{flex:1 1 260px;min-width:0}
+.lecture-row p{margin:4px 0}

@@ -1,17 +1,16 @@
 # PrepTrack
 
-PrepTrack is a private, multi-user interview preparation workspace for DSA, System Design, LLD, practice tracking, review, and video lessons. The production app and PostgreSQL database run on the owner's Windows laptop; approved Tailscale devices connect through private HTTPS. Video files stay on that laptop's SSD.
+[Create your PrepTrack account](https://desktop-otbm7k5.taile19751.ts.net:8443/signup) · [Sign in](https://desktop-otbm7k5.taile19751.ts.net:8443/)
 
-## Start here
+Practice DSA, system design and low-level design. Track attempts, bookmarks and reviews in your own account. No Tailscale installation or GitHub login is required for the public site. It runs on the owner’s laptop and may be offline.
 
-Read [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) before changing code. It is the current, self-contained handoff for another coding assistant: product status, feature map, identity and invitation flow, architecture, security boundaries, deployment procedure, known limitations, and repository paths. Detailed supporting specifications are in `docs/`.
+## Lectures
 
-## Live application
+Choose **LLD video library → Request access** after signing in. The owner receives your account email and ID through Resend and reviews the request. Check the library for your decision. Your email is self-reported. Use a unique password. Your progress and account data are stored on the owner’s laptop.
 
-- Main workspace: <https://desktop-otbm7k5.taile19751.ts.net/>
-- LLD video library: <https://desktop-otbm7k5.taile19751.ts.net/videos>
+## Hosting
 
-These addresses require an approved device on the owner's Tailscale network. The app does not allow public internet signup; the owner invites learners by email. Tailscale Funnel and router port forwarding are off.
+See [Windows public signup](docs/PUBLIC_SIGNUP.md) for deployment and [project context](PROJECT_CONTEXT.md) for architecture and the original private installation.
 
 ## Local frontend
 

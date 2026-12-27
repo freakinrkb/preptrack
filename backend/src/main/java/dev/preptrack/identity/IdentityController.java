@@ -69,6 +69,32 @@ public class IdentityController {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", id, "email", email, "role", "ADMIN"));
     }
 
+    @org.springframework.beans.factory.annotation.Value("${PREPTRACK_SIGNUP:false}")
+    private boolean signupEnabled;
+
+    @GetMapping("/signup")
+    Map<String,Boolean> signupMode() { return Map.of("enabled", signupEnabled); }
+
+    @PostMapping("/signup")
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<?> signup(@Valid @RequestBody BootstrapRequest body, HttpServletRequest request) {
+        if (!signupEnabled || !Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM user_account WHERE role='ADMIN' AND status='ACTIVE')",Boolean.class)))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        String email=normalize(body.email());
+        requireAttempt("signup:"+email,5);
+        requireAttempt("signup-total",60);
+        var ids=jdbc.queryForList("""
+            INSERT INTO user_account(email,password_hash,role) VALUES (?,?,'USER')
+            ON CONFLICT DO NOTHING RETURNING id
+            """,UUID.class,email,passwords.encode(body.password()));
+        if (ids.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        jdbc.update("INSERT INTO user_preference(user_id) VALUES (?)",ids.getFirst());
+        jdbc.update("INSERT INTO audit_event(actor_user_id,event_type) VALUES (?, 'SIGNUP')",ids.getFirst());
+        login(email,body.password(),request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(profile(email));
+    }
+
     @PostMapping("/login")
     ResponseEntity<?> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
         String email = normalize(body.email());
@@ -124,6 +150,7 @@ public class IdentityController {
     private void login(String email, String rawPassword, HttpServletRequest request) {
         Authentication authentication = authenticationManager.authenticate(
             UsernamePasswordAuthenticationToken.unauthenticated(email, rawPassword));
+        if (request.getSession(false) != null) request.changeSessionId();
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);

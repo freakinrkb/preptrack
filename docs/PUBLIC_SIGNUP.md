@@ -1,0 +1,11 @@
+# Windows public signup
+
+This deployment supersedes the private-only runbook for web access. Keep the existing database, media mount and private Serve listener on 443. Never expose the old 8081 or 8082 listener through Funnel.
+
+1. Use an existing Windows checkout with a signed-in owner, the original database running and a current backup. Fast-forward to the public signup release. Confirm that the working tree contains no conflicting edits.
+2. Open PowerShell at the checkout and run `./deploy/windows/Enable-PublicSignup.ps1`. Use the email associated with your Resend account and a sending-only API key. A test message is sent to that inbox. The ignored Windows production environment file stores the key alongside the database credentials. Keep it private. Never post Compose configuration output.
+3. Approve Tailscale Funnel if prompted. Only port 8443 should be public. It forwards to the dedicated learner listener on Windows loopback port 8083. Admin operations stay on the private site. The laptop must stay awake with Docker and Tailscale running. Funnel bandwidth limits apply.
+4. Test the signup link from a device off Tailscale. Create a learner account, request lectures, and verify the email. Use the private /videos link to review requests. Approve only people whose identity you independently confirmed and only if you can share every published video with them. Email addresses are self-reported. Resend receives the address and account ID in the notification. A request is queued once. Failed email attempts retry after ten minutes. Decisions are made in the app. The applicant checks their status in the library.
+5. Approve, test seeking, revoke, and confirm a fresh video request is denied. Revoke stops future requests, not bytes already delivered. Previous anonymous lecture links no longer work, even on Tailscale. Learners with older accounts must also request access. Signup is capped at 60 attempts per 15 minutes per API process. No password reset or inbox verification is provided.
+
+To take public access offline, use `& "$env:ProgramFiles\Tailscale\tailscale.exe" funnel --https=8443 off`. To also disable registration, set PREPTRACK_SIGNUP=false in the private environment file and recreate the API with Docker Compose. Keep port 443 private. Do not revert to the older unauthenticated video endpoints while Funnel is enabled.

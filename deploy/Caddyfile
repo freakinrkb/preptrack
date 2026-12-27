@@ -23,35 +23,28 @@
 	}
 }
 
-:81 {
-	encode zstd gzip
+:82 {
+	encode gzip
 	header {
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
-		Referrer-Policy strict-origin-when-cross-origin
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Referrer-Policy no-referrer
+		Cache-Control "private, no-store"
 		-Server
 	}
-
-	@publicVideoApi path /api/public/videos /api/public/videos/*
-	handle @publicVideoApi {
+	request_body {
+		max_size 1MB
+	}
+	@blocked path /api/public/* /api/admin/* /api/auth/admin/* /api/auth/bootstrap /actuator/*
+	handle @blocked {
+		respond 404
+	}
+	handle /api/* {
 		reverse_proxy api:8080
 	}
-
-	@publicAssets path /assets/*
-	handle @publicAssets {
-		root * /srv
-		file_server
-	}
-
-	@publicVideoPage path /videos /videos/*
-	handle @publicVideoPage {
+	handle {
 		root * /srv
 		try_files {path} /index.html
 		file_server
-	}
-
-	handle {
-		respond "Not found" 404
 	}
 }

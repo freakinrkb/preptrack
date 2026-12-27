@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties={"PREPTRACK_SIGNUP=true","RESEND_API_KEY="})
 @AutoConfigureMockMvc
 class IdentityIsolationTest {
     @DynamicPropertySource
@@ -44,6 +44,7 @@ class IdentityIsolationTest {
         jdbc.update("DELETE FROM content_item");
         jdbc.update("DELETE FROM topic");
         jdbc.update("DELETE FROM company");
+        jdbc.update("DELETE FROM lecture_access");
         jdbc.update("DELETE FROM audit_event");
         jdbc.update("DELETE FROM invite");
         jdbc.update("DELETE FROM user_preference");
@@ -109,6 +110,51 @@ class IdentityIsolationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("COMPLETED"));
         mvc.perform(withSession(two, get("/api/catalog/questions?company=amazon")))
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("NOT_STARTED"));
+    }
+
+    @Test
+    void publicSignupRequiresOwnerAndCannotSelfApprove() throws Exception {
+        String signup = "{\"email\":\"New@example.test\",\"password\":\"example-password-123\",\"role\":\"ADMIN\"}";
+        mvc.perform(post("/api/auth/signup").with(csrf()).contentType("application/json").content(signup))
+            .andExpect(status().isForbidden());
+        createAccount("owner@example.test","owner-password-789","ADMIN");
+        mvc.perform(post("/api/auth/signup").contentType("application/json").content(signup))
+            .andExpect(status().isForbidden());
+        var learner=mvc.perform(post("/api/auth/signup").with(csrf()).contentType("application/json").content(signup))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("USER")).andReturn();
+        mvc.perform(post("/api/auth/signup").with(csrf()).contentType("application/json").content(signup))
+            .andExpect(status().isConflict());
+        var id=jdbc.queryForObject("SELECT id FROM user_account WHERE email='new@example.test'",java.util.UUID.class);
+        String admin="/api/admin/lectures/"+id;
+        String stream="/api/media/videos/"+id+"/stream";
+        mvc.perform(get("/api/public/videos")).andExpect(status().isUnauthorized());
+        mvc.perform(get(stream)).andExpect(status().isUnauthorized());
+        mvc.perform(withSession(learner,get("/api/public/videos/"+id+"/stream"))).andExpect(status().isForbidden());
+        mvc.perform(withSession(learner,get("/api/media/videos"))).andExpect(status().isForbidden());
+        for(int i=0;i<2;i++) mvc.perform(withSession(learner,post("/api/lectures/access")).with(csrf()))
+            .andExpect(jsonPath("$.status").value("PENDING"));
+        mvc.perform(withSession(learner,post(admin+"/APPROVED")).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(withSession(learner,get(stream))).andExpect(status().isForbidden());
+        var mailer=new dev.preptrack.media.RequestMailer(jdbc,new tools.jackson.databind.ObjectMapper(),
+            "test-only","inbox@example.test","https://example.test/videos") {
+            int count;
+            @Override public void send(String account,String email) {
+                org.junit.jupiter.api.Assertions.assertEquals("new@example.test",email);
+                count++;
+            }
+        };
+        mailer.deliver();
+        mailer.deliver();
+        org.junit.jupiter.api.Assertions.assertEquals(1,mailer.count);
+        var owner=login("owner@example.test","owner-password-789");
+        mvc.perform(withSession(owner,get("/api/admin/lectures"))).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(withSession(owner,post(admin+"/APPROVED")).with(csrf())).andExpect(status().isOk());
+        mvc.perform(withSession(learner,get("/api/media/videos"))).andExpect(status().isOk());
+        mvc.perform(withSession(learner,get(stream))).andExpect(status().isNotFound());
+        mvc.perform(withSession(owner,post(admin+"/REVOKED")).with(csrf())).andExpect(status().isOk());
+        mvc.perform(withSession(learner,get(stream))).andExpect(status().isForbidden());
+        mvc.perform(withSession(learner,post("/api/lectures/access")).with(csrf()))
+            .andExpect(jsonPath("$.status").value("REVOKED"));
     }
 
     private MvcResult login(String email, String password) throws Exception {

@@ -1,0 +1,70 @@
+import React, {useState, useEffect} from 'react';
+import {request} from './api';
+import './lecture-access.css';
+
+const messages = {
+  NONE: ['Request lecture access', 'The owner reviews access to the full LLD library. Your account email and ID will be shared with the owner through Resend.'],
+  PENDING: ['Waiting for approval', 'Your request is saved. Check back here for the decision. You can keep practicing in the meantime.'],
+  DENIED: ['Request declined', 'Contact the owner if you think this decision was a mistake.'],
+  REVOKED: ['Lecture access removed', 'Contact the owner to discuss restoring access.']
+};
+
+export function LectureGate({user, children}) {
+  const [state,setState]=useState('');
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(false);
+  async function check(method='GET') {
+    setBusy(true);
+    setError('');
+    try { setState((await request('/api/lectures/access',{method})).status); }
+    catch { setError('Could not check lecture access. Try again.'); }
+    finally { setBusy(false); }
+  }
+  useEffect(()=>{if(user.role!=='ADMIN') check()},[user.id]);
+  if(user.role==='ADMIN') return <><ReviewRequests/>{children}</>;
+  if(state==='APPROVED') return children;
+  const [title,detail]=messages[state]||['Checking access…',''];
+  return <section className="lecture-access">
+    <small>LLD VIDEO LIBRARY</small><h2>{title}</h2>
+    <p>{detail}</p>{state==='PENDING'&&<p>Account ID · {user.id}</p>}
+    {error&&<p role="alert">{error}</p>}
+    {state==='NONE'?<button disabled={busy} onClick={()=>check('POST')}>Request access</button>:
+      <button disabled={busy} onClick={()=>check()}>Check status</button>}
+  </section>;
+}
+
+function ReviewRequests(){
+  const [rows,setRows]=useState([]);
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(false);
+  async function refresh(){
+    setError('');
+    try { setRows(await request('/api/admin/lectures')); }
+    catch { setError('Open the private admin link over Tailscale to review requests.'); }
+  }
+  useEffect(()=>{refresh()},[]);
+  async function decide(row,decision){
+    const action={APPROVED:'Grant full lecture access to',DENIED:'Decline the request from',REVOKED:'Revoke lecture access for'}[decision];
+    if(!window.confirm(action+' '+row.email+'?')) return;
+    setBusy(true);
+    try {
+      await request('/api/admin/lectures/'+row.id+'/'+decision,{method:'POST'});
+      await refresh();
+    } catch { setError('Decision could not be saved. Refresh the list and check again.'); }
+    finally { setBusy(false); }
+  }
+  return <section className="lecture-access">
+    <small>ADMIN · {rows.filter(r=>r.status==='PENDING').length} PENDING</small>
+    <h2>Lecture requests</h2>
+    <p>Emails are self-reported. Confirm the learner’s identity before granting access to all published lectures.</p>
+    <button disabled={busy} onClick={refresh}>Refresh</button>
+    {error&&<p role="alert">{error}</p>}
+    {rows.map(row=><div className="lecture-row" key={row.id}>
+      <div><strong>{row.email}</strong><p>Unverified · {row.status} · {new Date(row.requestedAt).toLocaleDateString()}
+      {row.status==='PENDING'&&(row.notified?' · Email accepted by Resend':' · Notification queued')}</p><small>{row.id}</small></div>
+      {row.status==='PENDING'&&<><button disabled={busy} onClick={()=>decide(row,'APPROVED')}>Approve</button>
+      <button disabled={busy} onClick={()=>decide(row,'DENIED')}>Decline</button></>}
+      {row.status==='APPROVED'&&<button disabled={busy} onClick={()=>decide(row,'REVOKED')}>Revoke</button>}
+    </div>)}
+  </section>;
+}

@@ -22,27 +22,22 @@ import static org.springframework.http.HttpStatus.REQUESTED_RANGE_NOT_SATISFIABL
 public class VideoLibraryController {
     private final VideoLibraryService videos;
 
-    public VideoLibraryController(VideoLibraryService videos) {
+    private final LectureAccess access;
+
+    public VideoLibraryController(VideoLibraryService videos, LectureAccess access) {
         this.videos = videos;
-    }
-
-    @GetMapping("/api/public/videos")
-    List<VideoLibraryService.PublicVideoView> publicLibrary() {
-        return videos.publicLibrary();
-    }
-
-    @GetMapping("/api/public/videos/{id}/stream")
-    ResponseEntity<StreamingResponseBody> publicStream(@PathVariable UUID id, HttpServletRequest request) {
-        return stream(id, false, true, request);
+        this.access = access;
     }
 
     @GetMapping("/api/media/videos")
     VideoLibraryService.VideoListResponse signedInLibrary(Authentication authentication) {
+        access.requireAccess(authentication);
         return videos.listForSignedInUser(authentication);
     }
 
     @GetMapping("/api/media/videos/{id}/stream")
     ResponseEntity<StreamingResponseBody> signedInStream(@PathVariable UUID id, Authentication authentication, HttpServletRequest request) {
+        access.requireAccess(authentication);
         boolean admin = authentication.getAuthorities().contains(new SimpleGrantedAuthority("ROLE_ADMIN"));
         return stream(id, admin, false, request);
     }
@@ -81,7 +76,7 @@ public class VideoLibraryController {
         HttpHeaders headers = new HttpHeaders();
         headers.setETag(etag);
         headers.set("Accept-Ranges", "bytes");
-        headers.setCacheControl(publicOnly ? "public, max-age=3600" : "private, max-age=300");
+        headers.setCacheControl("private, no-store");
         headers.setContentType(MediaType.parseMediaType(asset.mediaType()));
         headers.setContentDisposition(ContentDisposition.inline().filename(asset.id() + extension(asset.storageKey())).build());
         headers.set("X-Content-Type-Options", "nosniff");

@@ -32,6 +32,10 @@ services:
       SPRING_DATASOURCE_USERNAME: preptrack
       SPRING_DATASOURCE_PASSWORD: ${PREPTRACK_DB_PASSWORD:?Create deploy/windows/.env.production first}
       PREPTRACK_INVITE_SECRET: ${PREPTRACK_BOOTSTRAP_SECRET:-}
+      PREPTRACK_SIGNUP: ${PREPTRACK_SIGNUP:-false}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      LECTURE_INBOX: ${LECTURE_INBOX:-}
+      LECTURE_REVIEW_URL: ${LECTURE_REVIEW_URL:-}
       PREPTRACK_COOKIE_SECURE: "true"
       PREPTRACK_MEDIA_ROOT: /var/lib/preptrack/media
       PREPTRACK_MEDIA_STAGING_ROOT: /var/lib/preptrack/media/.staging
@@ -65,7 +69,7 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${PREPTRACK_LOCAL_PORT:-8081}:80"
-      - "127.0.0.1:${PREPTRACK_PUBLIC_LOCAL_PORT:-8082}:81"
+      - "127.0.0.1:8083:82"
     mem_limit: 128m
 
 volumes:

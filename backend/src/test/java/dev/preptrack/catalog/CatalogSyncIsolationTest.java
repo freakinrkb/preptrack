@@ -33,7 +33,7 @@ class CatalogSyncIsolationTest {
         jdbc.update("DELETE FROM learning_attempt"); jdbc.update("DELETE FROM learning_state"); jdbc.update("DELETE FROM bookmark");
         jdbc.update("DELETE FROM content_topic"); jdbc.update("DELETE FROM content_company"); jdbc.update("DELETE FROM source_item");
         jdbc.update("DELETE FROM content_item"); jdbc.update("DELETE FROM topic"); jdbc.update("DELETE FROM company");
-        jdbc.update("DELETE FROM audit_event"); jdbc.update("DELETE FROM invite"); jdbc.update("DELETE FROM user_preference"); jdbc.update("DELETE FROM user_account");
+        jdbc.update("DELETE FROM audit_event"); jdbc.update("DELETE FROM invite"); jdbc.update("DELETE FROM user_preference"); jdbc.update("DELETE FROM lecture_access"); jdbc.update("DELETE FROM user_account");
     }
 
     @Test

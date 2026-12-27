@@ -1,5 +1,7 @@
 # PrepTrack — project context for coding assistants
 
+**Public signup release** — [Current deployment instructions](docs/PUBLIC_SIGNUP.md) supersede the private-only access and video details below. The Windows installer opts into open registration with a dedicated Funnel listener on 8443. Anonymous video APIs have been retired. The original private installation is documented below for migration reference.
+
 **Last updated:** 2026-11-10
 
 **Purpose:** Give a new coding assistant the current product, architecture, access, deployment, and operating context in one place. Read this file before changing the repository. It describes the deployed system, not just the original plan.

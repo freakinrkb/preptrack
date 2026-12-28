@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -36,6 +37,7 @@ class IdentityIsolationTest {
 
     @BeforeEach
     void seedAccounts() {
+        jdbc.update("DELETE FROM design_workspace");
         jdbc.update("DELETE FROM learning_attempt");
         jdbc.update("DELETE FROM learning_state");
         jdbc.update("DELETE FROM bookmark");
@@ -127,6 +129,52 @@ class IdentityIsolationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].difficulty").value("EASY"));
         mvc.perform(withSession(learner,get("/api/catalog/questions?company=amazon")))
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].difficulty").doesNotExist());
+    }
+
+    @Test
+    void designDraftsCompletionAndReviewsArePrivateAcrossTracks() throws Exception {
+        var learner = login("one@example.test","first-password-123");
+        var peer = login("two@example.test","second-password-456");
+        for (String track : java.util.List.of("SYSTEM_DESIGN", "LLD")) {
+            var id = jdbc.queryForObject("""
+                INSERT INTO content_item(track,kind,canonical_title,canonical_url)
+                VALUES (?,?,'Sample design',?) RETURNING id
+                """, java.util.UUID.class,track,track.equals("LLD")?"CASE_STUDY":"EXERCISE","https://example.test/"+track);
+            jdbc.update("""
+                INSERT INTO source_item(source_id,external_key,content_item_id,raw_metadata_json)
+                SELECT id,?,?,'{}'::jsonb FROM source WHERE slug=?
+                """,track,id,track.equals("LLD")?"the-weekend-dev-lld":"system-design-primer");
+            String library = "/api/design/library?track="+track;
+            String workspace = "/api/design/items/"+id+"/workspace";
+            String reviews = "/api/learning/reviews?track="+track;
+            mvc.perform(withSession(learner,get(library))).andExpect(jsonPath("$[0].status").value("NOT_STARTED"));
+            for (int step=0; step<3; step++) {
+                boolean complete = step==1;
+                mvc.perform(withSession(learner,put(workspace)).with(csrf()).contentType("application/json")
+                    .content("""
+                        {"responses":{"requirements":"Private notes"},"complete":%s,"confidence":4}
+                        """.formatted(complete))).andExpect(status().isOk());
+                if (complete) {
+                    mvc.perform(withSession(learner,get(workspace)))
+                        .andExpect(jsonPath("$.response.requirements").value("Private notes"))
+                        .andExpect(jsonPath("$.confidence").value(4))
+                        .andExpect(jsonPath("$.nextReviewAt").isNotEmpty());
+                } else if (step==0) {
+                    mvc.perform(withSession(learner,get(library))).andExpect(jsonPath("$[0].status").value("IN_PROGRESS"));
+                }
+            }
+            mvc.perform(withSession(learner,get(library))).andExpect(jsonPath("$[0].status").value("COMPLETED"));
+            mvc.perform(withSession(peer,get(library))).andExpect(jsonPath("$[0].status").value("NOT_STARTED"));
+            mvc.perform(withSession(peer,get(workspace))).andExpect(jsonPath("$.response").isEmpty());
+            mvc.perform(withSession(learner,get(reviews))).andExpect(jsonPath("$").isEmpty());
+            jdbc.update("UPDATE learning_state SET next_review_at=now() WHERE content_item_id=?",id);
+            mvc.perform(withSession(learner,get(reviews))).andExpect(jsonPath("$[0].id").value(id.toString()));
+            mvc.perform(withSession(peer,get(reviews))).andExpect(jsonPath("$").isEmpty());
+            mvc.perform(withSession(learner,post("/api/learning/items/"+id+"/review-date"))
+                .with(csrf()).contentType("application/json").content("{\"days\":3}")).andExpect(status().isOk());
+            mvc.perform(withSession(learner,get(reviews))).andExpect(jsonPath("$").isEmpty());
+            jdbc.update("DELETE FROM design_workspace WHERE content_item_id=?",id);
+        }
     }
 
     @Test

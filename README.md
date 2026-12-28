@@ -10,6 +10,8 @@ Create a learner account with your name, email and password. Enter the six-digit
 
 Use **Ctrl+K** or **⌘K** to find a question, design case or workspace page. The overview shows your activity over the past week, progress by track and reviews due.
 
+In System design and LLD case studies, use the progress filters to find your work. **Start** opens a new design. **Save draft** marks it in progress so you can **Continue** later. Add requirements and a confidence rating to finish. Completed designs turn green and you can **Review** them at any time.
+
 ## Lectures
 
 Choose **LLD video library → Request access** after signing in. The owner receives your account email and ID through Resend and reviews the request. Check the library for your decision. Legacy accounts may have unverified addresses. Use a unique password. Your progress and account data are stored on the owner’s laptop.

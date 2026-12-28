@@ -26,13 +26,26 @@ public class DsaController {
     @GetMapping("/api/catalog/summary")
     Object catalogSummary(){return jdbc.queryForMap("SELECT count(*) AS questions FROM content_item WHERE track='DSA' AND lifecycle='ACTIVE'");}
 
+    @GetMapping("/api/catalog/topics")
+    Object topics(){
+        return jdbc.queryForList("""
+            SELECT t.name,t.slug FROM topic t WHERE EXISTS (
+                SELECT 1 FROM content_topic ct JOIN content_item ci ON ci.id=ct.content_item_id
+                WHERE ct.topic_id=t.id AND ci.track='DSA' AND ci.lifecycle='ACTIVE'
+                  AND EXISTS (SELECT 1 FROM source_item si WHERE si.content_item_id=ci.id AND si.active)
+            ) ORDER BY t.name,t.slug
+            """);
+    }
+
     @GetMapping("/api/catalog/questions")
     Object questions(Authentication auth,@RequestParam(defaultValue="false") boolean includeDifficulty,
                      @RequestParam(required=false) String status,
+                     @RequestParam(defaultValue="TITLE") QuestionPages.Sort sort,
+                     @RequestParam(required=false) QuestionPages.Level difficulty,
                      @RequestParam(required=false) String company,@RequestParam(required=false) String topic,
                      @RequestParam(required=false) String q,@RequestParam(defaultValue="0") @Min(0) int page,
                      @RequestParam(defaultValue="40") @Min(1) @Max(100) int size){
-        return pages.page(auth.getName(),includeDifficulty,status,company,topic,q,page,size);
+        return pages.page(auth.getName(),includeDifficulty,status,company,topic,q,page,size,sort,difficulty);
     }
 
     @PostMapping("/api/learning/items/{id}/bookmark")

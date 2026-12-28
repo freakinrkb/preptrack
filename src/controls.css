@@ -135,3 +135,12 @@ body .snooze-menu summary {display:flex;align-items:center;gap:6px;width:auto;pa
   .design-page .progress-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .design-page .progress-tabs button {padding:10px 5px}
 }
+
+.library-page .library-toolbar .library-search {flex:1 1 240px}
+.library-page .library-toolbar select:not([multiple]):not([size]) {width:10.75rem;min-width:0;flex:0 1 auto;font-size:14px}
+.library-page .library-toolbar select[aria-label="Filter questions by topic"] {width:12rem}
+.library-page .library-toolbar>span {font-size:13px}
+@media(max-width:1200px) {
+  .library-page .library-toolbar .library-search {flex-basis:100%}
+  .library-page .library-toolbar select:not([multiple]):not([size]) {flex:1 1 10rem;width:0;max-width:100%}
+}

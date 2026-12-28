@@ -178,6 +178,35 @@ class IdentityIsolationTest {
     }
 
     @Test
+    void sortsBeforePagingAndCombinesDifficultyAndTopicFilters() throws Exception {
+        var learner=login("one@example.test","first-password-123");
+        for (String level : java.util.List.of("HARD","MEDIUM","UNKNOWN")) {
+            var id=jdbc.queryForObject("""
+                INSERT INTO content_item(track,kind,canonical_title,canonical_url)
+                VALUES ('DSA','QUESTION',?,?) RETURNING id
+                """,java.util.UUID.class,level,"https://example.test/"+level);
+            jdbc.update("""
+                INSERT INTO source_item(source_id,external_key,content_item_id,raw_metadata_json)
+                SELECT id,?,?,jsonb_build_object('difficulty',?::text) FROM source WHERE slug='leetcode-company-wise-problems'
+                """,level,id,level);
+            jdbc.update("INSERT INTO content_topic(content_item_id,topic_id) SELECT ?,id FROM topic WHERE slug='hash-table'",id);
+        }
+        String url="/api/catalog/questions?includeDifficulty=true&";
+        mvc.perform(withSession(learner,get(url+"sort=EASY_FIRST&size=2")))
+            .andExpect(jsonPath("$[0].title").value("Two Sum")).andExpect(jsonPath("$[1].title").value("MEDIUM"));
+        mvc.perform(withSession(learner,get(url+"sort=EASY_FIRST&size=2&page=1")))
+            .andExpect(jsonPath("$[0].title").value("HARD")).andExpect(jsonPath("$[1].title").value("UNKNOWN"));
+        mvc.perform(withSession(learner,get(url+"sort=HARD_FIRST")))
+            .andExpect(jsonPath("$[0].title").value("HARD")).andExpect(jsonPath("$[3].title").value("UNKNOWN"));
+        mvc.perform(withSession(learner,get(url+"sort=TOPIC"))).andExpect(jsonPath("$[0].title").value("Two Sum"));
+        mvc.perform(withSession(learner,get(url+"difficulty=MEDIUM&topic=hash-table&status=NOT_STARTED")))
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].title").value("MEDIUM"));
+        mvc.perform(withSession(learner,get(url+"difficulty=HARD&topic=array"))).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(withSession(learner,get("/api/catalog/topics"))).andExpect(jsonPath("$[1].slug").value("hash-table"));
+        mvc.perform(withSession(learner,get(url+"sort=invalid"))).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void dsaAttemptsRemainPrivateToTheirOwner() throws Exception {
         MvcResult one=login("one@example.test","first-password-123");
         MvcResult two=login("two@example.test","second-password-456");

@@ -8,7 +8,7 @@ const topics=[
  {name:'System design',title:'System design',icon:Network,color:'#9fcffb',items:['URL shortener','Rate limiter','News feed'],hint:'Work through tradeoffs, keep notes and plan your next review.'},
  {name:'LLD',title:'Low-level design',icon:Layers,color:'#f6c982',items:['Parking lot','Vending machine','Elevator system'],hint:'Model classes and relationships, then revisit the cases you find difficult.'}
 ];
-const host='https://desktop-otbm7k5.taile19751.ts.net:8443';
+
 export function Welcome({children}){
  const [index,select]=useState(0);
  const topic=topics[index], Icon=topic.icon;
@@ -22,7 +22,7 @@ export function Welcome({children}){
     <div className="welcome-label"><span/>Interview preparation</div>
     <h1>Know what to<br/>practice <em>next.</em></h1>
     <p>Time your coding sessions, work through design problems and see what’s due for review.</p>
-    {entry?<><div className="welcome-links"><a onClick={carryPalette} href={host+'/?ui=mail1'}>Sign in <ArrowRight size={18}/></a><a onClick={carryPalette} href={host+'/signup?ui=mail1'}>Sign up</a></div>
+    {entry?<><div className="welcome-links"><a onClick={carryPalette} href="/login">Sign in <ArrowRight size={18}/></a><a onClick={carryPalette} href="/signup">Sign up</a></div>
       <small>New accounts require email verification. Lecture access is separate.</small></>:
      <div className="pitch-topics">{topics.map(({icon:I,name,color})=><span key={name}><I color={color} size={17}/>{name}</span>)}</div>}
    </section>

@@ -1,12 +1,16 @@
 # PrepTrack
 
-[Explore PrepTrack](https://preptrack-self.vercel.app/) · [Sign up](https://desktop-otbm7k5.taile19751.ts.net:8443/signup) · [Sign in](https://desktop-otbm7k5.taile19751.ts.net:8443/)
+[Explore PrepTrack](https://preptrack-self.vercel.app/) · [Sign up](https://preptrack-self.vercel.app/signup) · [Sign in](https://preptrack-self.vercel.app/login)
 
 Practice DSA, system design and low-level design. Track attempts, bookmarks and reviews in your own account. No Tailscale installation or GitHub login is required for the public site. It runs on the owner’s laptop and may be offline.
 
 Create a learner account with your name, email and password. Enter the six-digit code from your inbox within 10 minutes. If registration is paused, existing accounts can still sign in.
 
+The short sign-in and signup links redirect to the Windows server. Its Tailscale hostname appears in your browser after the redirect.
+
 ## Find your next session
+
+In the DSA library, sort by title or the first alphabetical topic. With **Show difficulty** on, filter by Easy, Medium or Hard and order the full results from easy to hard or hard to easy.
 
 Use **Ctrl+K** or **⌘K** to find a question, design case or workspace page. The overview shows your activity over the past week, progress by track and reviews due.
 

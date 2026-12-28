@@ -207,6 +207,36 @@ class IdentityIsolationTest {
     }
 
     @Test
+    void topicBreakdownUsesLatestRatingOnceAndOnlyShowsMyCompletions() throws Exception {
+        var one=login("one@example.test","first-password-123");
+        var two=login("two@example.test","second-password-456");
+        var first=jdbc.queryForObject("SELECT id FROM content_item WHERE canonical_title='Two Sum'",java.util.UUID.class);
+        var second=jdbc.queryForObject("""
+            INSERT INTO content_item(track,kind,canonical_title,canonical_url)
+            VALUES ('DSA','QUESTION','Three Sum','https://example.test/three') RETURNING id
+            """,java.util.UUID.class);
+        jdbc.update("INSERT INTO content_topic(content_item_id,topic_id) SELECT ?,id FROM topic WHERE slug='array'",second);
+        for (int rating : new int[]{1,2,4}) {
+            var id=rating==4?second:first;
+            mvc.perform(withSession(one,post("/api/learning/items/"+id+"/attempts")).with(csrf())
+                .contentType("application/json").content("{\"completed\":true,\"independenceRating\":"+rating+"}"))
+                .andExpect(status().isOk());
+        }
+        String path="/api/learning/insights";
+        String details=path+"/completed?track=DSA&topic=array";
+        mvc.perform(withSession(one,get(path+"?track=DSA&topic=array")))
+            .andExpect(jsonPath("$.summary.averageRating").value(3.0))
+            .andExpect(jsonPath("$.summary.ratedSampleSize").value(2));
+        mvc.perform(withSession(one,get(details))).andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].title").value("Three Sum")).andExpect(jsonPath("$[0].rating").value(4))
+            .andExpect(jsonPath("$[1].title").value("Two Sum")).andExpect(jsonPath("$[1].rating").value(2));
+        mvc.perform(withSession(two,get(details))).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(withSession(one,get(details+"&page=1"))).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(withSession(one,get(path+"/completed?track=DSA&topic=hash-table")))
+            .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
     void dsaAttemptsRemainPrivateToTheirOwner() throws Exception {
         MvcResult one=login("one@example.test","first-password-123");
         MvcResult two=login("two@example.test","second-password-456");

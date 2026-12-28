@@ -111,7 +111,7 @@ public class ProgressController {
                     SELECT coalesce(a.confidence,a.independence_rating)::numeric AS rating
                     FROM learning_attempt a WHERE a.user_id=? AND a.content_item_id=ci.id AND a.outcome='COMPLETED'
                       AND coalesce(a.confidence,a.independence_rating) IS NOT NULL
-                    ORDER BY a.occurred_at DESC LIMIT 1
+                    ORDER BY a.occurred_at DESC,a.id DESC LIMIT 1
                 ) r ON true
                 WHERE ci.lifecycle='ACTIVE' AND (?='ALL' OR ci.track=?)
                   AND (CAST(? AS text) IS NULL OR EXISTS(
@@ -132,6 +132,31 @@ public class ProgressController {
             "JOIN topic t ON t.id=ct.topic_id GROUP BY t.name,t.slug,s.track ORDER BY t.name,s.track", args);
         return Map.of("track", normalizedTrack, "topic", normalizedTopic == null ? "" : normalizedTopic,
             "summary", summary, "byTrack", byTrack, "byTopic", byTopic, "streakDays", streakDays(userId));
+    }
+
+    @GetMapping("/insights/completed")
+    Object completedForTopic(Authentication auth, @RequestParam String track, @RequestParam String topic,
+                             @RequestParam(defaultValue="0") @Min(0) int page) {
+        String selectedTrack = normalizeTrack(track, false);
+        if (!topic.matches("[a-z0-9-]{1,140}"))
+            throw new ResponseStatusException(BAD_REQUEST, "Topic filter is invalid.");
+        // The summary uses the same latest rated completion per learner and item.
+        return jdbc.queryForList("""
+            SELECT ci.id,ci.track,ci.display_title AS title,ls.completed_at AS "completedAt",r.rating
+            FROM learning_state ls
+            JOIN catalogue_item ci ON ci.id=ls.content_item_id
+            JOIN content_topic ct ON ct.content_item_id=ci.id
+            JOIN topic t ON t.id=ct.topic_id
+            LEFT JOIN LATERAL (
+                SELECT coalesce(a.confidence,a.independence_rating) AS rating
+                FROM learning_attempt a
+                WHERE a.user_id=ls.user_id AND a.content_item_id=ls.content_item_id AND a.outcome='COMPLETED'
+                  AND coalesce(a.confidence,a.independence_rating) IS NOT NULL
+                ORDER BY a.occurred_at DESC,a.id DESC LIMIT 1
+            ) r ON true
+            WHERE ls.user_id=? AND ls.status='COMPLETED' AND ci.lifecycle='ACTIVE' AND ci.track=? AND t.slug=?
+            ORDER BY ls.completed_at DESC NULLS LAST,ci.id LIMIT 20 OFFSET ?
+            """,userId(auth.getName()),selectedTrack,topic,20L*page);
     }
 
     @GetMapping("/activity")

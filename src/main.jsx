@@ -1,3 +1,4 @@
+import {workspacePage,workspaceUrl} from './navigation';
 import ThemePicker from './ThemePicker';
 import LecturePlayer from './LecturePlayer';
 import {SpeedCheck, startTiming, finishTiming} from './SpeedCheck';
@@ -35,7 +36,7 @@ const designSourceNames = {
   'liquidslr-system-design-notes': 'liquidslr · System Design Interview notes',
 };
 
-const reviewingLectures = new URLSearchParams(location.search).get('review')==='lectures';
+const reviewingLectures = () => new URLSearchParams(location.search).get('review')==='lectures';
 const overviewPath='/api/learning/overview';
 const firstQuestions='/api/catalog/questions?page=0&size=50&includeDifficulty=true';
 
@@ -54,10 +55,30 @@ function Dashboard({ user, initialQuestions, savingDifficulty, preview, difficul
   useEffect(()=>{finishTiming('Open');finishTiming('Login')},[]);
   const setActive=page=>{
     if(page==='DSA library')startTiming('Questions');
-    setActivePage(page);
+    const url=workspaceUrl(page,new URL(location.href));
+    if(url.href!==location.href)history.pushState(null,'',url);
+    setRoute(url);
     window.scrollTo({top:0,behavior:'instant'});
   };
-  const [active, setActivePage] = useState(location.pathname==='/videos'||reviewingLectures?'LLD video library':'Overview');
+  const [route,setRoute]=useState(()=>new URL(location.href));
+  const active=workspacePage(route,user.role);
+  function selectLecture(video){
+    const url=new URL(location.href);
+    if(video)url.searchParams.set('lecture',video.id);
+    else url.searchParams.delete('lecture');
+    history.replaceState(history.state,'',url);
+    setRoute(url);
+  }
+  useEffect(()=>{
+    function restore(){
+      setReviewTarget(null);
+      setSearchOpen(false);
+      setAccountAnchor(null);
+      setRoute(new URL(location.href));
+    }
+    window.addEventListener('popstate',restore);
+    return ()=>window.removeEventListener('popstate',restore);
+  },[user.role]);
   const [accountAnchor,setAccountAnchor]=useState(null);
   const [notice, setNotice] = useState('');
   const preload=React.useRef(null);
@@ -73,10 +94,10 @@ function Dashboard({ user, initialQuestions, savingDifficulty, preview, difficul
   const [weekActivity,setWeekActivity]=useState({days:[],activeDays:0,totalAttempts:0,today: new Date().toISOString().slice(0,10)});
   const [catalogStats,setCatalogStats]=useState({companies:0,questions:0,dsaDone:0,due:0,streak:0,activities:[],systemItems:[],lldItems:[]});
   useEffect(()=>{
-    if(active!=='Overview'&&active!=='LLD video library')return;
+    const refresh=active==='Overview'||active==='LLD video library';
     const cache=preload.current;
     // Refresh progress on return. DSA can reuse the in-flight overview request.
-    cache.delete(overviewPath);
+    if(refresh)cache.delete(overviewPath);
     loadPage(cache,overviewPath).then(({companies,counts,design,recent,activity,streak})=>{
       setWeekActivity(activity);
       setCatalogStats({companies:companies.length,questions:counts.questions,dsaDone:counts.completed,
@@ -110,7 +131,7 @@ function Dashboard({ user, initialQuestions, savingDifficulty, preview, difficul
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <a className="brand" href="#home" onClick={() => setActive('Overview')}><span className="brand-mark"><span/><span/><span/><span/></span><span>prep<span className="brand-light">track</span><i>.</i></span></a>
+      <a className="brand" href="/" onClick={event=>{event.preventDefault();setActive('Overview')}}><span className="brand-mark"><span/><span/><span/><span/></span><span>prep<span className="brand-light">track</span><i>.</i></span></a>
       <div className="sidebar-scroll">
       <button className="workspace" aria-haspopup="dialog" onClick={event=>setAccountAnchor(accountAnchor===event.currentTarget?null:event.currentTarget)}><span className="workspace-avatar">{(user.displayName||user.email)[0].toUpperCase()}</span><span className="workspace-copy"><b>My workspace</b><small>{user.role==='ADMIN'?'Administrator':'Learner'}</small></span><ChevronDown size={16}/></button>
       <div className="side-label">WORKSPACE</div>
@@ -123,7 +144,7 @@ function Dashboard({ user, initialQuestions, savingDifficulty, preview, difficul
       <header className="topbar"><div className="crumb"><span>Workspace</span><span className="slash">/</span><b>{active}</b></div><div className="top-actions"><span className="date-label">{todayLabel}</span><ThemePicker/><button className="icon-button search-trigger" onClick={()=>setSearchOpen(!searchOpen)} aria-label="Search" title="Search (Ctrl or ⌘ K)"><Search size={17}/></button><AccountMenu navigate={setActive} anchor={accountAnchor} clearAnchor={()=>setAccountAnchor(null)} user={user} onSignOut={onSignOut}/></div></header>
       {searchOpen&&<WorkspaceSearch nav={nav} stats={catalogStats} close={()=>setSearchOpen(false)} open={(page,item)=>{setReviewTarget(item);setActive(page)}}/>}
       <div className="content">
-      {active==='DSA library'?<DsaLibrary preload={preload} savingDifficulty={savingDifficulty} user={user} difficulty={difficulty} onDifficulty={onDifficulty} reviewTarget={reviewTarget} onReviewTargetConsumed={()=>setReviewTarget(null)}/>:active==='System design'?<DesignLibrary key="system" track="SYSTEM_DESIGN" reviewTarget={reviewTarget} onReviewTargetConsumed={()=>setReviewTarget(null)}/>:active==='LLD case studies'?<DesignLibrary key="lld" track="LLD" reviewTarget={reviewTarget} onReviewTargetConsumed={()=>setReviewTarget(null)}/>:active==='LLD video library'?<LectureGate user={user} onSignOut={onSignOut}><VideoLibrary user={user}/></LectureGate>:active==='Review queue'?<ReviewQueue onOpen={item=>{setReviewTarget(item);setActive(item.track==='DSA'?'DSA library':item.track==='LLD'?'LLD case studies':'System design')}}/>:active==='Bookmarks'?<BookmarksLibrary onOpen={item=>{setReviewTarget(item);setActive(item.track==='DSA'?'DSA library':item.track==='LLD'?'LLD case studies':'System design')}}/>:active==='Insights'?<Insights onOpen={item=>{setReviewTarget(item);setActive(item.track==='DSA'?'DSA library':item.track==='LLD'?'LLD case studies':'System design')}}/>:active==='Catalog corrections'&&user.role==='ADMIN'?<CatalogCorrections/>:<>
+      {active==='DSA library'?<DsaLibrary preload={preload} savingDifficulty={savingDifficulty} user={user} difficulty={difficulty} onDifficulty={onDifficulty} reviewTarget={reviewTarget} onReviewTargetConsumed={()=>setReviewTarget(null)}/>:active==='System design'?<DesignLibrary key="system" track="SYSTEM_DESIGN" reviewTarget={reviewTarget} onReviewTargetConsumed={()=>setReviewTarget(null)}/>:active==='LLD case studies'?<DesignLibrary key="lld" track="LLD" reviewTarget={reviewTarget} onReviewTargetConsumed={()=>setReviewTarget(null)}/>:active==='LLD video library'?<LectureGate user={user} onSignOut={onSignOut}><VideoLibrary user={user} lectureId={route.searchParams.get('lecture')} setSelected={selectLecture}/></LectureGate>:active==='Review queue'?<ReviewQueue onOpen={item=>{setReviewTarget(item);setActive(item.track==='DSA'?'DSA library':item.track==='LLD'?'LLD case studies':'System design')}}/>:active==='Bookmarks'?<BookmarksLibrary onOpen={item=>{setReviewTarget(item);setActive(item.track==='DSA'?'DSA library':item.track==='LLD'?'LLD case studies':'System design')}}/>:active==='Insights'?<Insights onOpen={item=>{setReviewTarget(item);setActive(item.track==='DSA'?'DSA library':item.track==='LLD'?'LLD case studies':'System design')}}/>:active==='Catalog corrections'&&user.role==='ADMIN'?<CatalogCorrections/>:<>
         <section className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR DAILY CHECK-IN</div><h1>Your <span>practice</span> overview</h1><p className="welcome-copy">{todayAttempts?`You’ve logged ${todayAttempts} attempt${todayAttempts===1?'':'s'} today.`:'Choose a track to start your first session today.'}</p></div><div className="week-card"><div className="week-head"><span>ACTIVITY · LAST 7 DAYS</span><span>{weekActivity.totalAttempts??0} attempts</span></div><div className="week-number">{weekActivity.activeDays}<span> / 7 days active</span></div><div className="week-bars">{activityDays.map(day=>{const count=Number(day.attempts)||0;const height=count?Math.max(8,Math.round(count/activityMax*62)):3;const weekday=new Intl.DateTimeFormat(undefined,{weekday:'short'}).format(new Date(`${day.date}T12:00:00`));return <div className="bar-col" key={day.date} title={`${count} attempt${count===1?'':'s'} · ${day.date}`}><div className={`bar ${day.date===weekActivity.today?'today':''}`} style={{height:`${height}%`,'--h':`${height}%`}}/><small>{weekday}</small></div>})}</div></div></section>
         <section className="focus-banner surface-action" onClick={()=>setActive(catalogStats.due?'Review queue':'DSA library')}><div className="focus-glow"/><div className="focus-icon"><Sparkles size={19}/></div><div className="focus-copy"><div className="focus-label">{catalogStats.due?'READY FOR REVIEW':'NEXT SESSION'}</div><h2>{catalogStats.due?'Review your saved work':'Choose a question to practice'}</h2><p>{catalogStats.due?`${catalogStats.due} item${catalogStats.due===1?' is':'s are'} waiting in your review queue.`:'Browse questions and choose whether to use a timer.'}</p></div><div className="focus-meta"><span>{catalogStats.streak} day streak</span></div><button className="focus-button" aria-label={catalogStats.due?'Open review queue':'Open DSA library'}><span>{catalogStats.due?'Review now':'Start practice'}</span><ArrowRight size={19}/></button></section>
       <section className="section-head"><div><div className="eyebrow muted">YOUR PREPARATION</div><h2>Study tracks</h2></div><div className="section-tools"><label className="difficulty"><span>Show difficulty</span><button className={`switch ${difficulty?'on':''}`} aria-busy={savingDifficulty} disabled={savingDifficulty} role="switch" aria-label="Show difficulty" aria-checked={difficulty} onClick={()=>onDifficulty(!difficulty)}><i/></button></label></div></section>
@@ -426,9 +447,10 @@ function formatVideoDuration(seconds){if(!seconds)return '';const h=Math.floor(s
 function videoTitleFromFilename(name){return name.replace(/\.(mp4|webm)$/i,'').replace(/[_]+/g,' ').trim().slice(0,200)}
 function videoOrderFromFilename(name,fallback){const match=name.match(/^\s*\d+[._-](\d+)(?:\D|$)/);const order=match?Number(match[1]):fallback;return Number.isFinite(order)&&order>=0&&order<=100000?order:fallback}
 
-function VideoLibrary({user}){
- const [videos,setVideos]=useState([]),[storage,setStorage]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[query,setQuery]=useState(''),[moduleFilter,setModuleFilter]=useState(''),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[notice,setNotice]=useState(''),[files,setFiles]=useState([]),[uploadingName,setUploadingName]=useState('');
+function VideoLibrary({user,lectureId,setSelected}){
+ const [videos,setVideos]=useState([]),[storage,setStorage]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[query,setQuery]=useState(''),[moduleFilter,setModuleFilter]=useState(''),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[notice,setNotice]=useState(''),[files,setFiles]=useState([]),[uploadingName,setUploadingName]=useState('');
  const [draft,setDraft]=useState({title:'',module:'',description:'',attribution:'',sortOrder:'0',publish:true,rightsConfirmed:false});
+ const selected=videos.find(video=>String(video.id)===lectureId);
  const canManage=user?.role==='ADMIN';
  const refresh=async()=>{setLoading(true);setError('');try{const data=await request('/api/media/videos');setVideos(Array.isArray(data)?data:(data?.items||[]));setStorage(data?.storage||null)}catch(e){setError(e.message||'Could not load the video library.')}finally{setLoading(false)}};
  useEffect(()=>{refresh()},[]);
@@ -439,7 +461,7 @@ function VideoLibrary({user}){
  const changeDraft=(key,value)=>setDraft(current=>({...current,[key]:value}));
  const selectedBytes=files.reduce((total,file)=>total+file.size,0);
  const upload=async event=>{event.preventDefault();if(!files.length){setError('Choose one or more MP4 or WebM lectures first.');return}if(!draft.module.trim()){setError('Enter the chapter name for these videos.');return}if(!draft.rightsConfirmed){setError('Confirm that you have permission to share these videos.');return}const invalid=files.filter(file=>!(/\.(mp4|webm)$/i.test(file.name))||file.size>8589934592);if(invalid.length){setError(`${invalid.length} selected file${invalid.length===1?' is':'s are'} unsupported or larger than 8 GB. Remove them and retry.`);return}const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});const ordered=[...files].sort((a,b)=>videoOrderFromFilename(a.name,Number.MAX_SAFE_INTEGER)-videoOrderFromFilename(b.name,Number.MAX_SAFE_INTEGER)||collator.compare(a.name,b.name));setBusy(true);setProgress(0);setError('');setNotice('');let completedBytes=0,uploaded=0,duplicates=0;const failed=[];try{for(let i=0;i<ordered.length;i++){const file=ordered[i];setUploadingName(`${file.name} · ${i+1} of ${ordered.length}`);const form=new FormData();form.append('file',file);form.append('title',ordered.length===1&&draft.title.trim()?draft.title.trim():videoTitleFromFilename(file.name));form.append('module',draft.module.trim());form.append('description',draft.description);form.append('attribution',draft.attribution);form.append('sortOrder',String(videoOrderFromFilename(file.name,Number(draft.sortOrder)+i)));form.append('publish',String(draft.publish));form.append('rightsConfirmed',String(draft.rightsConfirmed));try{await uploadRequest('/api/admin/media/videos',form,percent=>setProgress(Math.min(100,Math.round((completedBytes+file.size*percent/100)/Math.max(1,selectedBytes)*100))));uploaded++}catch(e){if(e.status===409)duplicates++;else failed.push(`${file.name}: ${e.message||'upload failed'}`)}completedBytes+=file.size;setProgress(Math.round(completedBytes/Math.max(1,selectedBytes)*100))}await refresh();setFiles([]);setUploadingName('');const input=document.getElementById('video-upload-files');if(input)input.value='';setDraft(current=>({...current,title:'',description:'',attribution:'',rightsConfirmed:false}));setNotice(`${uploaded} lecture${uploaded===1?'':'s'} added${duplicates?`; ${duplicates} duplicate${duplicates===1?' was':'s were'} skipped`:''}${failed.length?`; ${failed.length} failed`:''}.`);if(failed.length)setError(`Could not add: ${failed.slice(0,3).join(' · ')}${failed.length>3?' · See the remaining files and retry them':''}`)}finally{setBusy(false);setProgress(0)}};
- const setPublished=async video=>{setError('');setNotice('');try{await request(`/api/admin/media/videos/${video.id}/${video.status==='PUBLISHED'?'archive':'publish'}`,{method:'POST'});setNotice(video.status==='PUBLISHED'?'Lecture hidden from the video page.':'Lecture visible on the approved learners’ video page.');await refresh();if(selected?.id===video.id)setSelected(null)}catch(e){setError(e.message)}};
+ const setPublished=async video=>{setError('');setNotice('');try{await request(`/api/admin/media/videos/${video.id}/${video.status==='PUBLISHED'?'archive':'publish'}`,{method:'POST'});setNotice(video.status==='PUBLISHED'?'Lecture hidden from the video page.':'Lecture visible on the approved learners’ video page.');await refresh();if(selected?.id===video.id&&location.pathname==='/videos')setSelected(null)}catch(e){setError(e.message)}};
  return <div className="video-page">
   <header className="video-hero"><div className="video-hero-copy"><div className="eyebrow"><span className="live-dot"/>YOUR LEARNING LIBRARY · LLD VIDEOS</div><h1>LLD, explained on screen.</h1><p>Choose a chapter to start watching. Lecture access is tied to your account.</p><div className="video-hero-meta"><span><Film size={14}/>{videos.length} {videos.length===1?'lecture':'lectures'}</span><span><ShieldCheck size={14}/>Approved learners only</span></div></div><div className="video-hero-orb"><span className="video-orbit video-orbit-a"/><span className="video-orbit video-orbit-b"/><span className="video-orb-icon"><Play size={27} fill="currentColor"/></span></div></header>
   {canManage&&<div className="video-owner-bar"><div><span className="video-owner-icon"><HardDrive size={17}/></span><div><b>Windows SSD storage</b><small>{storage?`${formatVideoBytes(storage.usedBytes)} used · ${formatVideoBytes(storage.availableBytes)} free · ${formatVideoBytes(storage.maxFileBytes)} maximum per file`:'Media is saved on this laptop.'}</small></div></div>{shareUrl&&<a href={shareUrl} target="_blank" rel="noreferrer">Open lecture page <ExternalLink size={14}/></a>}</div>}
@@ -539,7 +561,7 @@ function AuthScreen({preview,onSignedIn,openSignup,takeToken}) {
  const [displayName,setName]=useState(''),[confirmation,setConfirmation]=useState('');
  const [sent,setSent]=useState(false),[code,setCode]=useState('');
  useEffect(()=>{finishTiming('Open')},[]);
- const loginPath=reviewingLectures||location.pathname==='/videos'?'/api/auth/login':'/api/auth/login?start=true';
+ const loginPath=workspacePage(new URL(location.href))==='LLD video library'?'/api/auth/login':'/api/auth/login?start=true';
  async function submit(e){
   e.preventDefault();
   if(busy)return;
@@ -557,7 +579,7 @@ function AuthScreen({preview,onSignedIn,openSignup,takeToken}) {
    const user=mode==='signup'?await request('/api/auth/signup',{method:'POST',body:{...body,displayName:displayName.trim(),code}})
      :mode==='owner'?await request('/api/auth/bootstrap',{method:'POST',headers:{'X-PrepTrack-Bootstrap':secret},body})
      :await request(loginPath,{method:'POST',csrfToken:takeToken(),body});
-   history.replaceState({},'',reviewingLectures?'/?review=lectures':location.pathname==='/signup'?'/':location.pathname);
+   if(location.pathname==='/signup'||ownerSetup)history.replaceState({},'','/');
    window.scrollTo(0,0);onSignedIn(user);
   }catch(err){
    setError(({400:'Check the form fields and try again.',401:'Check your email and password.',403:'Registration or session unavailable. Refresh the page.',409:'That email is already registered. Sign in instead.',422:'Invalid or expired code. Try again or request a new one.',429:mode==='signup'?'Too many requests or daily email limit reached. Try again later.':'Too many attempts. Try again in 15 minutes.',503:'Email verification is unavailable. Please try later.'})[err.status]||'Could not complete your request. Please try again.');
@@ -565,7 +587,7 @@ function AuthScreen({preview,onSignedIn,openSignup,takeToken}) {
  }
  function change(target){
   setSent(false);setCode('');setConfirmation('');setMode(target);setPassword('');setError('');setSecret('');
-  const path=target==='signup'?'/signup':location.pathname==='/videos'?'/videos':'/';
+  const path=target==='signup'?'/signup':reviewingLectures()?'/?review=lectures':location.pathname==='/signup'?'/':location.pathname+location.search;
   history.replaceState({},'',path);
  }
  return <LoginPanel {...{mode,change,email,setEmail,password,setPassword,secret,setSecret,openSignup,busy,error,preview,submit,displayName,setName,confirmation,setConfirmation,sent,setSent,code,setCode}}/>;

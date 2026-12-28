@@ -14,9 +14,9 @@ Every learner signs into their own account. Learning progress is scoped to that 
 
 ## Current deployment
 
-- **Application:** <https://preptrack-server.taile19751.ts.net/>
+- **Private owner application:** <https://preptrack-server.taile19751.ts.net/>
 - **LLD video library:** <https://preptrack-server.taile19751.ts.net/videos>
-- **Access:** private to devices accepted into the owner's Tailscale network. Tailscale Serve provides HTTPS. Tailscale Funnel and router port forwarding are off. A link by itself does not grant access to an off-network visitor.
+- **Access:** [Public signup](https://preptrack-self.vercel.app/signup) and [login](https://preptrack-self.vercel.app/login) use Funnel on 8443. Owner access uses private Serve on 443. See the [current route guide](docs/VERCEL_TAILSCALE_ENTRY.md).
 - **Host:** the owner's Windows 11 laptop. Docker Desktop runs the web server, Spring API, and PostgreSQL. Lecture files stay on the laptop SSD under `Videos\PrepTrack`; PostgreSQL holds metadata and learning data.
 - **Video catalogue:** 53 published lessons in 11 chapters. There is no expected lesson 11.3; that numbering gap is intentional.
 - **Source repository:** the `main` branch of the public `freakinrkb/preptrack` GitHub repository. Keep generated builds, production secrets, learner data, and media out of Git.

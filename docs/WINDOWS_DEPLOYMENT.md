@@ -1,3 +1,5 @@
+> **Historical private installation.** For the current public signup and private owner routes, use the [live deployment guide](VERCEL_TAILSCALE_ENTRY.md). The legacy video and redirect instructions below are obsolete.
+
 # PrepTrack and Tailscale-only LLD videos on a Windows laptop
 
 This runbook keeps the PrepTrack app and LLD video library inside the owner's Tailscale network. Video files stay on the Windows SSD. PostgreSQL, the API, and both Caddy listeners remain on the host's loopback/container network. Tailscale Serve provides private app access. Funnel and router port forwarding are disabled; there is no public internet video URL.

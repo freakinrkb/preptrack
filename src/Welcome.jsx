@@ -1,9 +1,10 @@
+import ThemePicker from './ThemePicker';
 import React, {useState} from 'react';
 import {ArrowRight, ArrowUpRight, Check, Circle, Clock3, Eye, EyeOff, GitBranch, Layers, Network, LockKeyhole, ShieldCheck, Github} from 'lucide-react';
 import './welcome.css';
 
 const topics=[
- {name:'DSA',title:'Data structures',icon:GitBranch,color:'#9be8c5',items:['Two Sum','Merge intervals','Course schedule'],hint:'Time a practice attempt and record how independently you solved it.'},
+ {name:'DSA',title:'Data structures',icon:GitBranch,color:'var(--mint)',items:['Two Sum','Merge intervals','Course schedule'],hint:'Time a practice attempt and record how independently you solved it.'},
  {name:'System design',title:'System design',icon:Network,color:'#9fcffb',items:['URL shortener','Rate limiter','News feed'],hint:'Work through tradeoffs, keep notes and plan your next review.'},
  {name:'LLD',title:'Low-level design',icon:Layers,color:'#f6c982',items:['Parking lot','Vending machine','Elevator system'],hint:'Model classes and relationships, then revisit the cases you find difficult.'}
 ];
@@ -14,7 +15,7 @@ export function Welcome({children}){
  const entry=!children;
  return <main className={'welcome-screen '+(entry?'public-intro':'login-intro')}>
   <header><a className="brand" href="https://preptrack-self.vercel.app/"><span className="brand-mark"><span/><span/><span/><span/></span><span>prep<span className="brand-light">track</span><i>.</i></span></a>
-   <a className="repo" href="https://github.com/freakinrkb/preptrack" target="_blank" rel="noreferrer"><Github size={16}/> GitHub <ArrowUpRight size={14}/></a>
+   <div className="welcome-tools"><ThemePicker/><a className="repo" href="https://github.com/freakinrkb/preptrack" target="_blank" rel="noreferrer"><Github size={16}/> GitHub <ArrowUpRight size={14}/></a></div>
   </header>
   <div className="welcome-body">
    <section className="pitch">

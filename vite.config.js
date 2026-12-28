@@ -1,8 +1,9 @@
+import { themeColors } from './src/theme-build.js';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  plugins: [react(), {
+  plugins: [themeColors(), react(), {
     name: 'preload-session',
     transformIndexHtml() {
       if (process.env.VITE_PREPTRACK_ENTRY_ONLY === 'true' || process.env.VITE_API_BASE) return [];

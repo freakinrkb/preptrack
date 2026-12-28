@@ -19,6 +19,7 @@ import './learner.css';
 import './polish.css';
 import './controls.css';
 import './insights.css';
+import './hero-theme.css';
 import TopicBreakdown from './TopicBreakdown';
 import QuestionPreview from './QuestionPreview';
 import {Welcome, LoginPanel} from './Welcome';

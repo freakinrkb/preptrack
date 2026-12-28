@@ -22,12 +22,13 @@ function toHex({h,s,v}){
 function read(){
  try{
   const hex=localStorage.getItem(storage);
-  if(/^#[\da-f]{6}$/i.test(hex))return fromHex(hex);
+  if(/^#[\da-f]{6}$/i.test(hex)&&hex.toUpperCase()!==presets.Mint)return fromHex(hex);
  }catch{}
  return null;
 }
 function apply(color){
  const root=document.documentElement;
+ root.toggleAttribute('data-custom-palette',Boolean(color));
  const {h,s,v}=color||fromHex(presets.Mint);
  const strength=Math.min(1,s*1.48)*Math.min(1,v*4);
  const values={h,accent:(90*strength)+'%',tint:(57*strength)+'%',surface:(36*strength)+'%',quiet:(20*strength)+'%',
@@ -45,35 +46,42 @@ function initialize(){
  if(incoming!=='mint'&&!/^[0-9a-f]{6}$/i.test(incoming||''))return read();
  url.searchParams.delete('palette');
  history.replaceState(history.state,'',url);
- const color=incoming==='mint'?null:fromHex('#'+incoming);
+ const color=incoming==='mint'||'#'+incoming.toUpperCase()===presets.Mint?null:fromHex('#'+incoming);
  save(color);
  return color;
 }
 function save(next){
  try{if(next)localStorage.setItem(storage,toHex(next));else localStorage.removeItem(storage)}catch{}
 }
-let selectedHere;
+let currentPalette=initialize();
+let selectedHere=currentPalette?toHex(currentPalette).slice(1):undefined;
 export function carryPalette(event){
  const url=new URL(event.currentTarget.href);
  if(selectedHere)url.searchParams.set('palette',selectedHere);
  else url.searchParams.delete('palette');
  event.currentTarget.href=url.toString();
 }
-apply(initialize());
+apply(currentPalette);
 
 export default function ThemePicker(){
  const trigger=useRef(null),panel=useRef(null);
- const [open,setOpen]=useState(false),[color,setColor]=useState(read),[draft,setDraft]=useState(null);
+ const [open,setOpen]=useState(false),[color,setColor]=useState(currentPalette),[draft,setDraft]=useState(null);
  const current=color||fromHex(presets.Mint);
  const {h,s,v}=current,hex=toHex(current);
  function choose(next){
+  currentPalette=next;
   selectedHere=next?toHex(next).slice(1):'mint';
   setColor(next);setDraft(null);apply(next);
   save(next);
  }
  function close(){setOpen(false);setDraft(null);trigger.current?.focus({preventScroll:true})}
  useEffect(()=>{
-  function sync(e){if(e.key===storage){const next=read();apply(next);setColor(next);setDraft(null)}}
+  function sync(e){
+   if(e.key!==storage&&e.key!==null)return;
+   currentPalette=read();
+   selectedHere=currentPalette?toHex(currentPalette).slice(1):'mint';
+   apply(currentPalette);setColor(currentPalette);setDraft(null);
+  }
   window.addEventListener('storage',sync);
   return ()=>window.removeEventListener('storage',sync);
  },[]);
@@ -111,7 +119,10 @@ export default function ThemePicker(){
    <div className="paint-row">
     <label className="paint-hex"><span style={{background:hex}}/><input aria-label="Hex color" spellCheck={false} maxLength={7} value={draft??hex} onBlur={()=>setDraft(null)} onChange={e=>{
      const t=e.target.value.trim();setDraft(t);
-     if(/^#?[0-9a-f]{6}$/i.test(t))choose(fromHex('#'+t.replace('#','')));
+     if(/^#?[0-9a-f]{6}$/i.test(t)){
+      const value='#'+t.replace('#','').toUpperCase();
+      choose(value===presets.Mint?null:fromHex(value));
+     }
     }}/></label>
     <button className="paint-reset" onClick={()=>choose(null)}><RotateCcw size={14}/>Reset</button>
    </div>

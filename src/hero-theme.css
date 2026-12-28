@@ -1,0 +1,54 @@
+/* A shared ramp for decorative surfaces. Keep status and difficulty colors independent. */
+:root {
+  --hero-accent: hsl(var(--pt-h, 153) var(--pt-accent, 65%) 81%);
+  --hero-edge: hsl(var(--pt-h, 153) var(--pt-tint, 35%) 38% / .82);
+  --hero-glow: hsl(var(--pt-h, 153) var(--pt-accent, 65%) 60% / .2);
+  --hero-ink: hsl(var(--pt-h, 153) var(--pt-quiet, 14%) 96%);
+  --hero-copy: hsl(var(--pt-h, 153) var(--pt-quiet, 14%) 80%);
+  --hero-wash: radial-gradient(ellipse at 86% 4%, var(--hero-glow), transparent 52%),
+    linear-gradient(112deg, hsl(var(--pt-h, 153) var(--pt-surface, 23%) calc(16% + var(--pt-lift, 0%))),
+      hsl(var(--pt-h, 153) var(--pt-surface, 23%) calc(10% + var(--pt-lift, 0%))) 63%,
+      hsl(var(--pt-h, 153) var(--pt-surface, 23%) calc(14% + var(--pt-lift, 0%))));
+}
+:root :is(.video-hero,.design-hero,.progress-hero,.focus-banner,.week-card,.sample-track,.access-panel,.lecture-access,.library-head) {
+  background:var(--hero-wash);
+  border-color:var(--hero-edge);
+  color:var(--hero-ink);
+}
+:root .library-head {
+  padding:clamp(18px,3vw,34px);
+  border:1px solid var(--hero-edge);
+  border-radius:15px;
+  gap:16px;
+  flex-wrap:wrap;
+}
+:root :is(.video-hero,.design-hero,.progress-hero,.library-head,.welcome-row,.focus-banner,.pitch) :is(.eyebrow,.focus-label,.welcome-label,.video-hero-meta svg,.design-hero-meta svg,h1 span,em) {
+  color:var(--hero-accent);
+}
+:root :is(.video-hero,.design-hero,.progress-hero,.library-head,.welcome-row,.focus-banner,.pitch) :is(p,.video-hero-meta,.design-hero-meta) {
+  color:var(--hero-copy);
+}
+:root :is(.video-orbit,.orbit-ring) {
+  border-color:hsl(var(--pt-h, 153) var(--pt-accent, 65%) 74% / .32);
+}
+:root :is(.video-orb-icon,.orbit-core,.review-orb,.focus-icon) {
+  color:var(--hero-accent);
+  background:linear-gradient(135deg,var(--hero-glow),transparent),hsl(var(--pt-h, 153) var(--pt-surface, 23%) 17%);
+  border-color:var(--hero-edge);
+  box-shadow:0 0 38px var(--hero-glow);
+}
+:root :is(.live-dot,.orbit-dot) {
+  background:var(--hero-accent);
+  box-shadow:0 0 14px var(--hero-accent);
+}
+:root .export-button {
+  background:var(--hero-accent);
+  border-color:var(--hero-accent);
+  color:hsl(var(--pt-h, 153) var(--pt-surface, 23%) 10%);
+}
+:root .export-button:hover {box-shadow:0 6px 20px var(--hero-glow)}
+:root .focus-banner:hover {border-color:var(--hero-accent)}
+:root[data-custom-palette] .track-card {
+  --accent:var(--hero-accent);
+  --soft:hsl(var(--pt-h, 153) var(--pt-surface, 23%) 22%);
+}

@@ -24,9 +24,9 @@ export function Welcome({children}){
     <p>Time your coding sessions, work through design problems and see what’s due for review.</p>
     {entry?<><div className="welcome-links"><a onClick={carryPalette} href="/login">Sign in <ArrowRight size={18}/></a><a onClick={carryPalette} href="/signup">Sign up</a></div>
       <small>New accounts require email verification. Lecture access is separate.</small></>:
-     <div className="pitch-topics">{topics.map(({icon:I,name,color})=><span key={name}><I color={color} size={17}/>{name}</span>)}</div>}
+     <div className="pitch-topics">{topics.map(({icon:I,name,color})=><span key={name}><I color={`var(--hero-accent, ${color})`} size={17}/>{name}</span>)}</div>}
    </section>
-   {children||<section className="sample-track" style={{'--accent':topic.color}} aria-label="Interactive sample workspace">
+   {children||<section className="sample-track" style={{'--accent':`var(--hero-accent, ${topic.color})`}} aria-label="Interactive sample workspace">
     <div className="sample-heading"><span className="welcome-label">Track preview</span><small>Sample session</small></div>
     <div className="sample-tabs">{topics.map((t,i)=><button key={t.name} type="button" aria-pressed={index===i} onClick={()=>select(i)}>{t.name}</button>)}</div>
     <div aria-live="polite">

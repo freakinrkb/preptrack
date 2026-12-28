@@ -58,3 +58,37 @@ body .snooze-menu summary {display:flex;align-items:center;gap:6px;width:auto;pa
   body .video-toolbar select:not([multiple]):not([size]) {flex:1 1 150px}
   body :is(.library-toolbar,.design-toolbar,.video-toolbar) .library-search {flex-basis:100%;min-width:0}
 }
+
+/* Keep progress colours independent of the custom interface hue. */
+.question-heading {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-width:0}
+.question-heading .question-title {min-width:0;max-width:100%}
+.question-heading .result-label {
+  display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  color:var(--result-text);font:600 12px/1.5 'DM Sans',sans-serif
+}
+.question-row[data-progress="COMPLETED"] {
+  --result-text:rgb(134 241 188);
+  --result-edge:rgb(66 207 145);
+  --result-bg:rgb(21 56 44);
+  --result-hover:rgb(26 72 56);
+}
+.question-row[data-progress="IN_PROGRESS"] {
+  --result-text:rgb(255 214 134);
+  --result-edge:rgb(224 167 70);
+  --result-bg:rgb(50 40 26);
+  --result-hover:rgb(66 52 32);
+}
+.question-row:is([data-progress="COMPLETED"],[data-progress="IN_PROGRESS"]) {
+  box-shadow:inset 4px 0 var(--result-edge);
+  background:linear-gradient(100deg,var(--result-bg),color-mix(in srgb,var(--result-bg) 70%,transparent));
+}
+.question-row[data-progress]:is(:hover,:focus-within) {background-color:var(--result-hover,#1d2420)}
+.question-row[data-progress] .question-heading .question-title {color:#f1f4f2}
+.question-row[data-progress] .question-companies,.question-row[data-progress] .history-button {color:#c2ccc7}
+.question-row[data-progress] .attempt-action {justify-content:space-between;min-width:132px;font-weight:600;min-height:38px}
+.question-row[data-progress="COMPLETED"] .attempt-action {color:var(--result-text);border-color:rgb(77 143 115);background:rgb(23 68 50)}
+.question-row[data-progress="COMPLETED"] .attempt-action:hover {background:rgb(31 89 67)}
+@media(max-width:1050px){
+  .library-page .question-row .question-facts {padding:0;gap:10px}
+  .question-row[data-progress] .attempt-action {min-width:0;min-height:40px}
+}

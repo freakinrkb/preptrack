@@ -17,6 +17,7 @@ import './style.css';
 import './learner.css';
 import './polish.css';
 import './controls.css';
+import './insights.css';
 import QuestionPreview from './QuestionPreview';
 import {Welcome, LoginPanel} from './Welcome';
 import {WorkspaceSearch} from './WorkspaceSearch';
@@ -133,7 +134,7 @@ function Dashboard({ user, initialQuestions, savingDifficulty, preview, difficul
             <span className="track-title">{track.name}</span>
             <span className="track-sub">{track.sub}</span>
             <span className="progress-line"><span className="progress-meta"><span>{track.done} of {track.total} completed</span><b>{pct}%</b></span>
-              <span className="progress-track"><span style={{width:`${pct}%`}}/></span></span>
+              <span className="progress-track"><span style={{width:`${pct}%`,minWidth:pct>0?3:0}}/></span></span>
             <span className="track-next">{track.id==='dsa'?'Filter by topic, company or progress':track.next}</span>
             <span className="card-link">{idx===0?'Browse questions':idx===1?'Explore concepts':'Browse case studies'}<ArrowRight size={16}/></span>
           </button>
@@ -342,6 +343,22 @@ function BookmarksLibrary({onOpen}){
  </div>;
 }
 
+function coverage(percent){
+ if(percent>0 && percent<1)return '<1%';
+ if(percent>99 && percent<100)return '>99%';
+ return Math.round(percent)+'%';
+}
+
+function ratingCount(row){
+ const count=Number(row.ratedSampleSize||0);
+ return count.toLocaleString()+(count===1?' rating':' ratings');
+}
+
+function InsightRating({row}){
+ if(row.averageRating==null)return <small>Not rated</small>;
+ return <><b>{Number(row.averageRating).toFixed(1)} / 5</b><small>{ratingCount(row)}</small></>;
+}
+
 function Insights(){
  const [track,setTrack]=useState('ALL'),[topic,setTopic]=useState(''),[data,setData]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[exporting,setExporting]=useState(false),[notice,setNotice]=useState('');
  useEffect(()=>{setLoading(true);setError('');const params=new URLSearchParams({track});if(topic)params.set('topic',topic);request(`/api/learning/insights?${params}`).then(setData).catch(e=>setError(e.message)).finally(()=>setLoading(false))},[track,topic]);
@@ -350,14 +367,14 @@ function Insights(){
  const metric=(row,key)=>Number(row?.[key]||0);
  const title=t=>t==='SYSTEM_DESIGN'?'System Design':t==='LLD'?'LLD':'DSA';
  const summary=data?.summary||{};
- return <div className="progress-page"><div className="progress-hero insights-hero"><div><div className="eyebrow"><span className="live-dot"/> YOUR PREPARATION, MEASURED</div><h1>Progress with context.</h1><p>Completion shows coverage. Ratings show only the sessions you actually scored.</p></div><button className="export-button" disabled={exporting} onClick={download}><Download size={15}/>{exporting?'Preparing…':'Export my data'}</button></div>
+ return <div className="progress-page insights-page"><div className="progress-hero insights-hero"><div><div className="eyebrow"><span className="live-dot"/> YOUR PREPARATION, MEASURED</div><h1>Your learning progress</h1><p>Completion shows coverage. Ratings show only the sessions you actually scored.</p></div><button className="export-button" disabled={exporting} onClick={download}><Download size={15}/>{exporting?'Preparing…':'Export my data'}</button></div>
   <div className="insights-filters"><label>Track<select value={track} onChange={e=>{setTrack(e.target.value);setTopic('')}}><option value="ALL">All tracks</option><option value="DSA">DSA</option><option value="SYSTEM_DESIGN">System Design</option><option value="LLD">LLD</option></select></label><label>Topic<select value={topic} onChange={e=>setTopic(e.target.value)}><option value="">All topics</option>{topics.map(([slug,name])=><option key={slug} value={slug}>{name}</option>)}</select></label><span className="insight-scope">{track==='ALL'?'Ratings remain separate by track':`Showing ${title(track)}${topic?' topic':' performance'}`}</span></div>
-  {error&&<div className="library-message">{error}</div>}{notice&&<div className="progress-message">{notice}</div>}{loading?<div className="library-empty">Gathering your learning history…</div>:data&&<><div className="insight-metrics"><article><small>ACTIVE ITEMS IN VIEW</small><b>{metric(summary,'activeItems')}</b><span>in the selected catalogue</span></article><article><small>COMPLETED</small><b>{metric(summary,'completed')}<i> / {metric(summary,'activeItems')}</i></b><span>{metric(summary,'activeItems')?Math.round(100*metric(summary,'completed')/metric(summary,'activeItems')):0}% coverage</span></article><article><small>NEED A REVIEW</small><b>{metric(summary,'dueItems')}</b><span>scheduled items due now</span></article><article><small>ACTIVE STREAK</small><b>{data.streakDays}<i> days</i></b><span>based on your timezone</span></article></div>
-   {track!=='ALL'&&<div className="single-track-rating"><span>{track==='DSA'?'Average independence rating':'Average explanation confidence'}</span><b>{summary.averageRating===null?'—':Number(summary.averageRating||0).toFixed(1)} <i>/ 5</i></b><small>Rated sample: {metric(summary,'ratedSampleSize')} completed items</small></div>}
-   <section className="insight-section"><div className="insight-section-head"><div><div className="eyebrow muted">TRACK BREAKDOWN</div><h2>Coverage and rated strength</h2></div><p>Ratings are averaged from each item’s latest completed attempt.</p></div><div className="track-insight-list">{data.byTrack.map(row=>{const total=metric(row,'activeItems'),done=metric(row,'completed'),pct=total?Math.round(done/total*100):0;return <article className="track-insight" key={row.track}><div className={`track-insight-icon ${row.track==='LLD'?'amber':row.track==='SYSTEM_DESIGN'?'blue':''}`}>{row.track==='DSA'?<Waypoints size={17}/>:row.track==='LLD'?<Layers3 size={17}/>:<Network size={17}/>}</div><div className="track-insight-name"><b>{title(row.track)}</b><span>{done} of {total} items complete</span></div><div className="insight-progress"><div><span style={{width:`${pct}%`}}/></div><small>{pct}%</small></div><div className="track-insight-rating"><b>{row.averageRating===null?'—':Number(row.averageRating).toFixed(1)}</b><small>avg · n={metric(row,'ratedSampleSize')}</small></div></article>})}</div></section>
-   <section className="insight-section topic-insight-section"><div className="insight-section-head"><div><div className="eyebrow muted">TOPIC BREAKDOWN</div><h2>{topic?'Selected topic':'Where you’ve been studying'}</h2></div><p>Empty ratings mean no completed item in that group has been scored.</p></div><div className="topic-insight-list">{data.byTopic.length?data.byTopic.map(row=>{const total=metric(row,'activeItems'),done=metric(row,'completed'),pct=total?Math.round(done/total*100):0;return <article className="topic-insight" key={`${row.track}-${row.topic}`}><div><b>{row.topic}</b><span>{title(row.track)}</span></div><div className="topic-progress"><span style={{width:`${pct}%`}}/></div><small>{done}/{total}</small><b className="topic-rating">{row.averageRating===null?'—':Number(row.averageRating).toFixed(1)} <i>· n={metric(row,'ratedSampleSize')}</i></b></article>}):<div className="library-empty"><span>No topic activity is available for this selection yet.</span></div>}</div></section>
+  {error&&<div className="library-message">{error}</div>}{notice&&<div className="progress-message">{notice}</div>}{loading?<div className="library-empty">Gathering your learning history…</div>:data&&<><div className="insight-metrics"><article><small>STUDY ITEMS</small><b>{metric(summary,'activeItems').toLocaleString()}</b><span>in the selected catalogue</span></article><article><small>COMPLETED</small><b>{metric(summary,'completed').toLocaleString()}<i> / {metric(summary,'activeItems').toLocaleString()}</i></b><span>{coverage(100*metric(summary,'completed')/(metric(summary,'activeItems')||1))} coverage</span></article><article><small>DUE FOR REVIEW</small><b>{metric(summary,'dueItems')}</b><span>scheduled items due now</span></article><article><small>ACTIVE STREAK</small><b>{data.streakDays}<i> {data.streakDays===1?'day':'days'}</i></b><span>based on your timezone</span></article></div>
+   {track!=='ALL'&&<div className="single-track-rating"><span>{track==='DSA'?'Average independence rating':'Average explanation confidence'}</span><b>{summary.averageRating===null?'—':Number(summary.averageRating||0).toFixed(1)} <i>/ 5</i></b><small>{ratingCount(summary)}</small></div>}
+   <section className="insight-section"><div className="insight-section-head"><div><div className="eyebrow muted">TRACK BREAKDOWN</div><h2>Progress by track</h2></div><p>Average ratings use the latest completed attempt for each item.</p></div><div className="track-insight-list">{data.byTrack.map(row=>{const total=metric(row,'activeItems'),done=metric(row,'completed'),pct=total?done/total*100:0;return <article className="track-insight" key={row.track}><div className={`track-insight-icon ${row.track==='LLD'?'amber':row.track==='SYSTEM_DESIGN'?'blue':''}`}>{row.track==='DSA'?<Waypoints size={17}/>:row.track==='LLD'?<Layers3 size={17}/>:<Network size={17}/>}</div><div className="track-insight-name"><b>{title(row.track)}</b><span>{done.toLocaleString()} of {total.toLocaleString()} complete</span></div><div className="insight-progress"><div><span style={{width:`${pct}%`,minWidth:pct>0?3:0}}/></div><small>{coverage(pct)}</small></div><div className="track-insight-rating"><InsightRating row={row}/></div></article>})}</div></section>
+   <section className="insight-section topic-insight-section"><div className="insight-section-head"><div><div className="eyebrow muted">TOPIC BREAKDOWN</div><h2>{topic?'Selected topic':'Progress by topic'}</h2></div><p>Counts show completed items out of all items in each topic.</p></div><div className="topic-insight-list">{data.byTopic.length?data.byTopic.map(row=>{const total=metric(row,'activeItems'),done=metric(row,'completed'),pct=total?done/total*100:0;return <article className="topic-insight" key={`${row.track}-${row.topic}`}><div><b>{row.topic}</b><span>{title(row.track)}</span></div><div className="topic-progress"><span style={{width:`${pct}%`,minWidth:pct>0?3:0}}/></div><small>{done.toLocaleString()} / {total.toLocaleString()}</small><div className="topic-rating"><InsightRating row={row}/></div></article>}):<div className="library-empty"><span>No topic activity is available for this selection yet.</span></div>}</div></section>
   </>}
-  <p className="progress-footnote">DSA ratings describe solve independence. System Design and LLD ratings describe explanation confidence; PrepTrack does not combine these into one score.</p>
+  <p className="progress-footnote">DSA ratings measure how independently you solved a question. System Design and LLD ratings measure your confidence in explaining a design.</p>
  </div>;
 }
 

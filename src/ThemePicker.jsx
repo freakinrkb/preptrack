@@ -38,7 +38,28 @@ function apply(color){
  }
  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',color?'hsl('+h+' '+36*strength+'% '+(5+5*v)+'%)':'#101313');
 }
-apply(read());
+// The landing page and Windows app have separate browser storage.
+function initialize(){
+ const url=new URL(window.location.href);
+ const incoming=url.searchParams.get('palette');
+ if(incoming!=='mint'&&!/^[0-9a-f]{6}$/i.test(incoming||''))return read();
+ url.searchParams.delete('palette');
+ history.replaceState(history.state,'',url);
+ const color=incoming==='mint'?null:fromHex('#'+incoming);
+ save(color);
+ return color;
+}
+function save(next){
+ try{if(next)localStorage.setItem(storage,toHex(next));else localStorage.removeItem(storage)}catch{}
+}
+let selectedHere;
+export function carryPalette(event){
+ const url=new URL(event.currentTarget.href);
+ if(selectedHere)url.searchParams.set('palette',selectedHere);
+ else url.searchParams.delete('palette');
+ event.currentTarget.href=url.toString();
+}
+apply(initialize());
 
 export default function ThemePicker(){
  const trigger=useRef(null),panel=useRef(null);
@@ -46,8 +67,9 @@ export default function ThemePicker(){
  const current=color||fromHex(presets.Mint);
  const {h,s,v}=current,hex=toHex(current);
  function choose(next){
+  selectedHere=next?toHex(next).slice(1):'mint';
   setColor(next);setDraft(null);apply(next);
-  try{if(next)localStorage.setItem(storage,toHex(next));else localStorage.removeItem(storage)}catch{}
+  save(next);
  }
  function close(){setOpen(false);setDraft(null);trigger.current?.focus({preventScroll:true})}
  useEffect(()=>{
@@ -67,8 +89,9 @@ export default function ThemePicker(){
   place();panel.current.focus({preventScroll:true});
   window.addEventListener('resize',place);
   document.addEventListener('pointerdown',outside);
+  document.addEventListener('focusin',outside);
   document.addEventListener('keydown',escape);
-  return ()=>{window.removeEventListener('resize',place);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape)};
+  return ()=>{window.removeEventListener('resize',place);document.removeEventListener('pointerdown',outside);document.removeEventListener('focusin',outside);document.removeEventListener('keydown',escape)};
  },[open]);
  function point(e){
   const el=e.currentTarget,rect=el.getBoundingClientRect();

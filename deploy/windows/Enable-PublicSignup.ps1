@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $settings = Join-Path $PSScriptRoot '.env.production'
 $ts = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
-$private = 'https://desktop-otbm7k5.taile19751.ts.net'
+$private = 'https://preptrack-server.taile19751.ts.net'
 $publicUrl = "${private}:8443/signup"
 $composeArgs = @('compose','--env-file',$settings,'-f','compose.windows.yaml')
 function Invoke-Compose {
